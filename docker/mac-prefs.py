@@ -229,8 +229,85 @@ def wallpaper(root, state, prefs):
     os.replace(tmp, index)
 
 
+def account(root, state, prefs):
+    """The account and the Mac's name, from the environment, written at every start:
+    IDROID_MAC_FULL_NAME (the name the login window and the menus show; the short name and
+    the home folder stay "darwin"), IDROID_MAC_PASSWORD (login and sudo password; the hint
+    that gives the default one away goes with it) and IDROID_MAC_COMPUTER_NAME (Sharing's
+    computer name; its letters, digits and hyphens make the local host name)."""
+    import hashlib
+    full = os.environ.get("IDROID_MAC_FULL_NAME", "").strip()
+    password = os.environ.get("IDROID_MAC_PASSWORD", "")
+    computer = os.environ.get("IDROID_MAC_COMPUTER_NAME", "").strip()
+    done = []
+    if full or password:
+        record = os.path.join(root, "private/var/db/dslocal/nodes/Default/users", USER + ".plist")
+        try:
+            with open(record, "rb") as f:
+                user = plistlib.load(f)
+        except FileNotFoundError:
+            return False
+        before = plistlib.dumps(user, fmt=plistlib.FMT_BINARY)
+        if full:
+            user["realname"] = [full]
+        if password:
+            shadow = {}
+            for blob in user.get("ShadowHashData", []):
+                try:
+                    shadow = plistlib.loads(blob).get("SALTED-SHA512-PBKDF2", {})
+                except Exception:
+                    shadow = {}
+            salt, rounds = shadow.get("salt"), shadow.get("iterations")
+            have = shadow.get("entropy")
+            if not (salt and rounds and have and
+                    hashlib.pbkdf2_hmac("sha512", password.encode(), salt, rounds, len(have)) == have):
+                salt, rounds = os.urandom(32), 40000
+                entropy = hashlib.pbkdf2_hmac("sha512", password.encode(), salt, rounds, 128)
+                user["ShadowHashData"] = [plistlib.dumps(
+                    {"SALTED-SHA512-PBKDF2": {"entropy": entropy, "iterations": rounds, "salt": salt}},
+                    fmt=plistlib.FMT_BINARY)]
+                user["passwd"] = ["********"]
+                user["authentication_authority"] = [
+                    ";ShadowHash;HASHLIST:<SALTED-SHA512-PBKDF2,SRP-RFC5054-4096-SHA512-PBKDF2>"]
+                done.append("password")
+            if user.get("hint"):
+                user["hint"] = [""]
+        if plistlib.dumps(user, fmt=plistlib.FMT_BINARY) != before:
+            tmp = record + ".idroid"
+            with open(tmp, "wb") as f:
+                plistlib.dump(user, f, fmt=plistlib.FMT_BINARY)
+            os.chmod(tmp, 0o600)
+            os.replace(tmp, record)
+            if full:
+                done.append("full name")
+    if computer:
+        local = re.sub(r"[^A-Za-z0-9-]+", "-", computer).strip("-")[:63] or "Mac"
+        path = os.path.join(root, "Library/Preferences/SystemConfiguration/preferences.plist")
+        try:
+            with open(path, "rb") as f:
+                doc = plistlib.load(f)
+        except (FileNotFoundError, plistlib.InvalidFileException):
+            doc = {}
+        system = doc.setdefault("System", {})
+        names = system.setdefault("System", {})
+        hosts = system.setdefault("Network", {}).setdefault("HostNames", {})
+        if names.get("ComputerName") != computer or hosts.get("LocalHostName") != local:
+            names["ComputerName"] = computer
+            names["ComputerNameEncoding"] = 0x08000100   # UTF-8
+            names["HostName"] = local
+            hosts["LocalHostName"] = local
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, "wb") as f:
+                plistlib.dump(doc, f)
+            done.append("computer name")
+    if done:
+        print("[idroid] macOS account step: " + ", ".join(done) + " set")
+
+
 STEPS = {"screensaver-off": screensaver_off, "motion": motion, "storage": storage,
-         "wallpaper": wallpaper}
+         "wallpaper": wallpaper, "account": account}
+# Steps that follow the environment at every start, so they are not stamped.
+EVERY_START = {"account"}
 
 
 def main(argv):
@@ -245,6 +322,9 @@ def main(argv):
     for name in wanted:
         if name not in STEPS:
             sys.exit(f"mac-prefs: unknown step {name!r}")
+        if name in EVERY_START:
+            STEPS[name](root, state, prefs)
+            continue
         stamp = os.path.join(stamps, f"mac-prefs-{name}.version")
         if os.path.exists(stamp):
             continue

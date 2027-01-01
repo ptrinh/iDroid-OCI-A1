@@ -185,6 +185,9 @@ For macOS:
 
 | Variable | Default with `a1` | What it does |
 | --- | --- | --- |
+| `IDROID_MAC_COMPUTER_NAME` | `Mac` | the Mac's name (Sharing's computer name; its letters, digits and hyphens become the host name) |
+| `IDROID_MAC_FULL_NAME` | `Darwin` | the account's name as the login window and menus show it. The short name and home folder stay `darwin` |
+| `IDROID_MAC_PASSWORD` | `darwin` | the account's login and `sudo` password; the hint that gives the default away goes too. Best set before the first sign-in: a password changed later no longer opens the login keychain macOS made with the old one. It is readable in `docker inspect` |
 | `IDROID_MAC_PANEL` | `1280x720@166` | the desktop's size, `WxH[@PPI]`. Fewer pixels are the one thing that makes drawing on the CPU much faster |
 | `IDROID_MAC_WALLPAPER` | `#1D2545` | the desktop as one colour (`#RRGGBB`); empty keeps Apple's picture. *Once* |
 | `IDROID_MAC_SCREENSAVER` | `0` | `1` keeps the screen saver. Its film is decoded and drawn on the CPU: about 1.6 cores for as long as the desktop is left alone |

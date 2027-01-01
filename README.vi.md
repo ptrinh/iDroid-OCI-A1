@@ -170,6 +170,9 @@ Riêng macOS:
 
 | Biến | Mặc định với `a1` | Tác dụng |
 | --- | --- | --- |
+| `IDROID_MAC_COMPUTER_NAME` | `Mac` | tên máy (computer name trong Sharing; các chữ, số và dấu gạch của nó thành host name) |
+| `IDROID_MAC_FULL_NAME` | `Darwin` | tên tài khoản hiển thị ở màn hình đăng nhập và menu. Tên ngắn và thư mục home vẫn là `darwin` |
+| `IDROID_MAC_PASSWORD` | `darwin` | mật khẩu đăng nhập và `sudo`; gợi ý lộ mật khẩu mặc định cũng bị bỏ. Nên đặt trước lần đăng nhập đầu: đổi sau thì mật khẩu mới không mở được login keychain mà macOS đã tạo bằng mật khẩu cũ. Đọc được qua `docker inspect` |
 | `IDROID_MAC_PANEL` | `1280x720@166` | kích thước desktop, `WxH[@PPI]`. Giảm số điểm ảnh là cách duy nhất làm việc vẽ bằng CPU nhanh lên rõ rệt |
 | `IDROID_MAC_WALLPAPER` | `#1D2545` | desktop một màu (`#RRGGBB`); để trống thì giữ ảnh nền của Apple. *Một lần* |
 | `IDROID_MAC_SCREENSAVER` | `0` | `1` giữ screen saver. Phim của nó được giải mã và vẽ bằng CPU: khoảng 1,6 nhân suốt thời gian desktop để yên |

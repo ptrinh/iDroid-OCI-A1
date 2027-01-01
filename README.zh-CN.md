@@ -161,6 +161,9 @@ Control Center。在 macOS 上，鼠标、滚轮和键盘都会传入，⌘ 是�
 
 | 变量 | `a1` 下的默认值 | 作用 |
 | --- | --- | --- |
+| `IDROID_MAC_COMPUTER_NAME` | `Mac` | 电脑名称（“共享”里的电脑名称；其中的字母、数字和连字符构成主机名） |
+| `IDROID_MAC_FULL_NAME` | `Darwin` | 登录窗口和菜单显示的账户名称。短名称和个人文件夹仍为 `darwin` |
+| `IDROID_MAC_PASSWORD` | `darwin` | 账户的登录和 `sudo` 密码；泄露默认密码的提示也会去掉。最好在首次登录前设置：之后再改，新密码打不开 macOS 用旧密码创建的登录钥匙串。可通过 `docker inspect` 读到 |
 | `IDROID_MAC_PANEL` | `1280x720@166` | 桌面尺寸，`WxH[@PPI]`。减少像素是让 CPU 绘制明显变快的唯一办法 |
 | `IDROID_MAC_WALLPAPER` | `#1D2545` | 纯色桌面（`#RRGGBB`）；留空则保留 Apple 的壁纸。*一次* |
 | `IDROID_MAC_SCREENSAVER` | `0` | `1` 保留屏幕保护程序。它的影片由 CPU 解码和绘制：桌面闲置期间约占 1.6 个核心 |

@@ -12,6 +12,7 @@
 
 #include <pthread.h>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <ctime>
 #include <vector>
@@ -162,7 +163,11 @@ const Entry kEntries[] = {
     {"kern.ipc.maxsockbuf", {0}, [] { return i32(d::kSbMax); }},
     {"kern.argmax", {1, 8}, [] { return i32(1048576); }},
     {"kern.securelevel", {1, 9}, [] { return i32(0); }},
-    {"kern.hostname", {1, 10}, [] { return str(loader::is_macos() ? "Mac" : identity::get().hostname); }},
+    {"kern.hostname", {1, 10}, [] {
+       if (!loader::is_macos()) return str(identity::get().hostname);
+       // docker/entrypoint.sh derives it from IDROID_MAC_COMPUTER_NAME.
+       const char* h = getenv("IDROID_MAC_HOSTNAME");
+       return str(h && *h ? h : "Mac"); }},
     {"kern.hostid", {1, 11}, [] { return i32(0); }},
     {"kern.clockrate", {1, 12}, [] { return Value{T::kOpaque, nullptr, 0, &kClockInfo, sizeof kClockInfo}; }},
     {"kern.boottime", {1, 21}, [] { return Value{T::kOpaque, nullptr, 0, &g_boottime, 16}; }},

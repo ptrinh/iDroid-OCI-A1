@@ -112,6 +112,15 @@ if [ "$DEVICE" = "$MAC_DEVICE" ]; then
   # profile sets a dark blue; empty keeps the picture.
   [ "$PROFILE" = "a1" ] && export IDROID_MAC_WALLPAPER="${IDROID_MAC_WALLPAPER-#1D2545}"
   [ -z "${IDROID_MAC_WALLPAPER:-}" ] || MAC_PREFS+=(wallpaper)
+  # The account's shown name and password, and the Mac's name: docker/mac-prefs.py, "account".
+  # IDROID_MAC_COMPUTER_NAME is also what ikernel answers for the host name (bsd_sysctl.cpp).
+  if [ -n "${IDROID_MAC_FULL_NAME:-}${IDROID_MAC_PASSWORD:-}${IDROID_MAC_COMPUTER_NAME:-}" ]; then
+    MAC_PREFS+=(account)
+  fi
+  if [ -n "${IDROID_MAC_COMPUTER_NAME:-}" ]; then
+    IDROID_MAC_HOSTNAME="$(printf '%s' "$IDROID_MAC_COMPUTER_NAME" | tr -cs 'A-Za-z0-9-' '-' | sed 's/^-*//; s/-*$//' | cut -c1-63)"
+    export IDROID_MAC_HOSTNAME="${IDROID_MAC_HOSTNAME:-Mac}"
+  fi
   MAC_TRIM_JOBS=""
   for t in $MAC_TRIM; do
     case "$t" in
