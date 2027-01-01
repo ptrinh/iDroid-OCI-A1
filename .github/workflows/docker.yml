@@ -235,3 +235,7 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha,scope=docker-arm64
           cache-to: ${{ github.event_name != 'pull_request' && 'type=gha,mode=max,scope=docker-arm64' || '' }}
+
+      - name: The entrypoint's IDROID_KSM step
+        if: github.event_name != 'pull_request'
+        run: scripts/test-entrypoint-ksm.sh "$(echo "${{ steps.meta.outputs.tags }}" | head -n 1)"

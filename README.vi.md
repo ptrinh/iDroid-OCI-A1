@@ -163,6 +163,7 @@ Chung cho cả hai hệ:
 | `IDROID_VNC_WIDTH` | chiều rộng của trang xem (720 với điện thoại) | màn hình rộng hơn sẽ được thu nhỏ về mức này khi qua VNC |
 | `IDROID_VNC_CTRL_CMD` | `0` | `1` đổi Control thành Command, cho bàn phím PC điều khiển macOS |
 | `IDROID_KEEP_FIRMWARE` | `0` | `1` giữ lại firmware đã tải sau khi cài |
+| `IDROID_KSM` | `1` | cho phép kernel của máy chủ gộp các trang bộ nhớ của container này với trang giống hệt của container khác. Chỉ là cho phép: không có gì được gộp cho tới khi máy chủ bật KSM (`scripts/a1-host-memory.sh on ksm`, xem [Nhiều máy trên một VM](#nhiều-máy-trên-một-vm)). `0` để container này đứng ngoài |
 
 Riêng iOS:
 
@@ -316,7 +317,7 @@ hoặc cho nhiều agent:
 - **Mỗi bản cài là một máy riêng.** `fwprep` cấp cho mỗi volume số serial, serial bo mạch,
   UUID phần cứng, ECID và địa chỉ MAC riêng, sinh ngẫu nhiên và giữ nguyên qua các lần khởi
   động lại và cập nhật. Hãy cài mới từng máy: volume sao chép là cùng một máy xuất hiện hai
-  lần. `IDROID_MAC_COMPUTER_NAME`, `IDROID_MAC_FULL_NAME` và `IDROID_MAC_PASSWORD` đặt tên và
+  lần (`scripts/a1-clone.sh`, bên dưới, xoá danh tính của bản sao để nó nhận danh tính mới). `IDROID_MAC_COMPUTER_NAME`, `IDROID_MAC_FULL_NAME` và `IDROID_MAC_PASSWORD` đặt tên và
   khoá từng máy.
 - **Mỗi máy một service**: chép service `mac` (hoặc `ios`) trong file Compose với tên, volume
   và cặp cổng riêng (8082 và 5902, v.v.), rồi tạo cho mỗi máy một kết nối Guacamole.
@@ -328,9 +329,21 @@ hoặc cho nhiều agent:
   dựng hình, không widget, không screen saver, desktop một màu, trang xem không tốn gì khi
   không ai nhìn, và bộ tổng hợp hình chỉ vẽ những khung có người đọc. Số đo nằm ở
   [docs/oci-a1.md](docs/oci-a1.md).
-- **Đang làm, chưa có số đo**: chia sẻ bộ nhớ giữa các máy thay vì chỉ thu nhỏ từng máy: swap
-  nén trên máy chủ cho các máy không ai dùng, một bản hệ thống chỉ đọc dùng chung cho mọi
-  container, và gộp các trang giống nhau (KSM).
+
+**Chia sẻ bộ nhớ giữa các máy.** Thêm ba cách để các máy dùng chung bộ nhớ thay vì chỉ thu nhỏ
+từng máy. Hai cách thuộc về kernel của máy chủ, container không bật được, nên là một script
+chạy trên VM (`sudo scripts/a1-host-memory.sh on|off|status`, và `install` để tự bật mỗi lần
+khởi động); không cần đổi gì ở các container. Số đo dưới đây là với hai Mac chạy song song;
+iOS chưa đo. Chi tiết ở
+[docs/oci-a1.md](docs/oci-a1.md#several-machines-memory-that-is-shared-or-put-away).
+
+| Cách | Bật thế nào | Mặc định | Đo với hai Mac |
+| --- | --- | --- | --- |
+| **Swap nén trong RAM (zram)**: máy không ai dùng được ép ra khỏi bộ nhớ | máy chủ: `sudo scripts/a1-host-memory.sh on zram`; `park TÊN` để cất một máy ngay | tắt | một Mac rảnh từ 5,4 GB trong bộ nhớ còn 0,4 GB cộng 0,8 GB đã nén; cú bấm đầu tiên sau đó mất 2,6 giây thay vì 2,05 giây, cú kế tiếp như cũ |
+| **Gộp trang giống nhau (KSM)** | container: `IDROID_KSM=1`; máy chủ: `sudo scripts/a1-host-memory.sh on ksm` | container: bật (chỉ là cho phép). Máy chủ: tắt | 5,5 GB bộ nhớ anonymous của hai máy còn 3,6 GB; tiến trình quét của kernel tốn 6% một nhân suốt thời gian bật. Không dùng cho các máy mà người dùng không được biết gì về nhau: việc gộp trang có thể bị đo thời gian để dò |
+| **Một bản hệ thống dùng chung**: máy mới có file hệ thống là hard link tới file của một máy đã cài | `scripts/a1-clone.sh VOLUME FROM TO mac` (thử nghiệm; đọc phần đầu script trước) | tắt | bản sao thêm 7,7 GB vào 31 GB của máy đầu và chỉ bị tính 0,9 GB trang file so với 2,4 GB của máy đầu. Các máy dùng chung file phải chạy cùng một image |
+
+Nên bật zram trước: nó không tốn gì cho tới khi thiếu bộ nhớ.
 
 Giới hạn tới trước là CPU chứ không phải RAM: bốn nhân phải vẽ mọi điểm ảnh của mọi máy, nên
 các máy được dùng cùng lúc sẽ làm chậm lẫn nhau.

@@ -170,3 +170,125 @@ process died of an instruction the Neoverse-N1 lacks in any of these runs.
 
 A root an older image prepared is brought up to date at each start (`fwprep registry` and
 `fwprep job`); the earlier base's root booted under this one only after that.
+
+## Several machines: memory that is shared or put away
+
+Measured on an A1 (kernel 7.0.0-1020-oracle, Docker 29.10) on 2027-01-01 with two macOS
+containers side by side, each at `--cpus 2 --cpu-shares 16 -m 9g`, signed in, at the desktop
+with 125 processes, on one image. The second machine was a hard-link clone of the first (see
+below), so the two had one identity. The host also ran an iPhone container in use and a third
+macOS container that another test restarted several times, so host-wide figures moved by
+themselves: the figures here are each container's own (its cgroup's `memory.current`,
+`memory.stat` and `cpu.stat`) unless it says otherwise. One run of each; no repeats.
+
+*Where one machine's memory is.* At the desktop, four minutes after signing in:
+
+| | one Mac | the second Mac beside it (a clone) |
+| --- | --- | --- |
+| anonymous memory | 2.75 GB | 2.78 GB |
+| file pages charged to the container | 2.43 GB | 0.90 GB |
+| of which mapped | 1.06 GB | 0.49 GB |
+| kernel memory (page tables, stacks) | 0.36 GB | 0.36 GB |
+| idle CPU | 5 ms a second | 4 to 5 ms a second |
+
+*Compressed swap on the host (zram).* `scripts/a1-host-memory.sh on zram` makes a swap device
+in RAM, half the host's memory in size, compressed with zstd. Nothing about the containers
+has to change: `docker run -m 9g` with no `--memory-swap` already lets a container swap as
+much again (`memory.swap.max` was 9 GB). With memory to spare nothing is swapped. `park NAME`
+asks the kernel to take a container's memory back now (`memory.reclaim` of its cgroup), as it
+would do by itself for the least recently used pages when memory ran short. Parking the
+second Mac while it sat idle (KSM off; the container held 4.4 GB of anonymous memory at that
+point, more than the 2.8 GB above, for the reason given under KSM):
+
+| | in memory | in swap | zram's own memory | took |
+| --- | --- | --- | --- | --- |
+| before | 5.43 GB | 0 | | |
+| `park` 2 GB | 3.45 GB | 1.89 GB | 0.25 GB | 11 s |
+| `park` all | 0.42 GB (kernel memory only) | 4.85 GB | 0.79 GB | 21 s more |
+| 60 s later, untouched | 0.57 GB | 4.77 GB | 0.79 GB | |
+| after three actions at the desktop | 0.86 GB | 4.65 GB | 0.78 GB | |
+
+So an idle Mac that is put away costs about 1.2 GB (0.4 GB that cannot be swapped and 0.8 GB
+of compressed pages) and stays put away: idle, it took 0.15 GB back in a minute. Coming back
+to it, the action timed was a click on the desktop and Command-N (a Finder window), until the
+picture stopped changing:
+
+| | until the picture settled | CPU for the action | major page faults |
+| --- | --- | --- | --- |
+| not parked (warm) | 2.05 to 2.07 s | 2.9 to 3.4 s | 1 to 200 |
+| first action after `park` 2 GB | 2.81 s | 3.4 s | 15,716 |
+| first action after `park` all | 2.56 s | 3.4 s | 30,970 |
+| the action after that | 2.05 s | 2.9 s | 774 |
+
+Half a second to three quarters on the first action, and half a second of CPU to decompress;
+after that it is as before. Parking with no swap device at all (the first try, when zram had
+failed to start) only drops file pages: 4.55 GB to 2.73 GB in 3 s, and the next action took
+2.30 s.
+
+*KSM (same-page merging).* Linux merges identical anonymous pages of processes that allow it.
+`IDROID_KSM=1` (the `a1` profile's default) makes every process of the container allow it:
+the entrypoint calls `prctl(PR_SET_MEMORY_MERGE)` once before it starts anything, and the
+setting is inherited. No privilege is needed (the call returned 0 in an unprivileged
+container). It only allows: nothing is merged, and nothing else changes, until the host runs
+KSM (`scripts/a1-host-memory.sh on ksm`). Both Macs ran with it from their first boot, with
+KSM off on the host, and the figures of the table above are from that state.
+
+| | anonymous memory, first + second Mac | ksmd |
+| --- | --- | --- |
+| KSM off | 2.75 + 2.78 = 5.5 GB | 0 |
+| KSM on, after 4 minutes at 2000 pages every 20 ms (5 full scans) | 1.71 + 1.85 = 3.6 GB | not measured at this pace |
+| then at the script's pace, 500 pages every 50 ms | 1.70 + 1.85 GB | 58 to 67 ms of CPU a second |
+
+About 2 GB less for the pair, a third, at 6% of a core for as long as KSM runs; the Macs'
+own idle CPU (5 ms a second each) and the timed action (2.05 s, 2.9 to 3.0 s of CPU) did not
+change. How much of the 2 GB is merged inside one container and how much between the two was
+not separated. `/sys/kernel/mm/ksm` itself said far more: 1.36 million mappings (5.3 GB)
+merged into 72,000 pages, `general_profit` 5.1 GB. It counts a page once for every process
+that maps it, and guest processes here already share pages with the `ikernel` they were
+forked from, so that figure is not memory saved.
+
+The same reason makes un-merging expensive: writing 2 to `/sys/kernel/mm/ksm/run` gave every
+process a copy of its own of each merged page, and the two Macs went to 4.34 and 4.40 GB of
+anonymous memory, 1.6 GB each above where they were before KSM. (That the fork-shared pages
+are the cause is an inference from these numbers.) The script's `off ksm` therefore only
+stops ksmd and leaves merged pages merged; restart a container to have it as it was.
+
+KSM lets one container learn, by timing writes, whether another holds a page with given
+contents. Between machines of one team that may not matter; do not run it between tenants who
+must not learn about each other.
+
+*One copy of the system (hard links).* Every machine's volume holds the whole system: for
+this Mac 26 GB, of which `System` 23 GB (the dyld shared cache in it 6.8 GB) and `usr` 2 GB,
+none of which the guest can write (by `ikernel`'s code, which refuses writes outside the
+Data volume's folders; not put to a test here). `scripts/a1-clone.sh` makes a second machine in the same Docker volume whose system
+files are hard links to the first one's and whose Data-volume folders are copies; each
+container mounts its own folder of the volume (`volume-subpath`). Neither overlayfs nor a
+mount inside the container is possible without more privileges than the containers have, and
+hard links need none.
+
+| | first machine | the clone |
+| --- | --- | --- |
+| disk | 31 GB | 7.7 GB more (4.7 GB of it a trash folder the source happened to hold) |
+| boots, signs in, runs beside the first | | yes (the 25 minutes of the tests above) |
+| file pages charged to the container | 2.43 GB | 0.90 GB |
+
+The kernel keeps one copy of a file's pages however many containers read it through hard
+links, which is where the second container's 1.5 GB went. Two separate installs side by side
+were not measured (the disk had no room for a second full copy), so "a second install would
+charge about what the first does" is an inference. The clone in this test kept the source's
+identity; the script removes the identity record so that `fwprep` draws a new one, and that
+step has not been run on the A1 yet. `fwprep` rewrites some system files in place at every
+start (job lists, the shared cache's patches), so machines that share files must run one
+image and be stopped together to change it. That is why it is a script to run on purpose and
+not a default.
+
+*Not measured yet:* zram and KSM together (on macOS that step ran with zram not started; the
+script now waits for the new device), KSM with one container, the drag benchmark under KSM,
+and all of it for iOS.
+
+*What is on by default.* `IDROID_KSM=1` under the `a1` profile, because alone it changes
+nothing. The host's side is never switched from a container: zram and KSM are
+`scripts/a1-host-memory.sh on` (and `install` to have them at every boot), and the clone is
+`scripts/a1-clone.sh`. For several machines on one A1, zram is the one to turn on first: it
+costs nothing until memory is short, and an idle Mac then shrinks to about 1.2 GB.
+

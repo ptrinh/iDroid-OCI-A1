@@ -21,8 +21,8 @@
 #   IDROID_KSM_SLEEP   milliseconds it sleeps between (default 50)
 #
 # Nothing here survives a reboot unless "install" is used. "off" undoes "on": the swap
-# device is emptied back into memory (which must have room for it) and removed, merged
-# pages are made separate again and ksmd stops.
+# device is emptied back into memory (which must have room for it) and removed, and ksmd
+# stops (pages already merged stay merged until they change or their processes end).
 set -euo pipefail
 
 LABEL=idroid-zram
@@ -52,7 +52,14 @@ zram_on() {
     || die "no zram module for kernel $(uname -r) (Ubuntu: apt install linux-modules-extra-$(uname -r))"
   size="${IDROID_ZRAM_SIZE:-$(awk '/^MemTotal:/{printf "%dM", $2/2048}' /proc/meminfo)}"
   if [ -z "$dev" ]; then
-    dev="$(zramctl --find --size "$size" --algorithm "${IDROID_ZRAM_ALGO:-zstd}")"
+    # A device the module has just made is busy for a moment (udev is looking at it), and
+    # zramctl then fails with "failed to reset: Device or resource busy": wait, and try again.
+    udevadm settle 2>/dev/null || true
+    for _ in 1 2 3 4 5 6; do
+      dev="$(zramctl --find --size "$size" --algorithm "${IDROID_ZRAM_ALGO:-zstd}" 2>/dev/null)" && [ -n "$dev" ] && break
+      dev=""; sleep 1
+    done
+    [ -n "$dev" ] || die "zramctl could not set up a device"
     mkswap -L "$LABEL" "$dev" >/dev/null
   fi
   swapon --priority 100 "$dev"
@@ -78,9 +85,13 @@ ksm_on() {
 
 ksm_off() {
   [ -w "$KSM/run" ] || { echo "ksm: not in this kernel"; return 0; }
-  echo 2 > "$KSM/run"   # stop, and make every merged page separate again
+  # Stop ksmd and leave what is merged as it is: the pages part again as they are written to
+  # or their processes end. Not "2" (unmerge): that gives every process its own copy of each
+  # merged page, also of pages that processes shared since their fork before KSM ever ran.
+  # Two macOS containers went from 1.8 GB of anonymous memory each to 4.4 GB that way, 1.6 GB
+  # more than they held before KSM was switched on.
   echo 0 > "$KSM/run"
-  echo "ksm: off"
+  echo "ksm: off (ksmd stopped; merged pages stay merged until they change or their processes end)"
 }
 
 mb() { awk -v v="$1" 'BEGIN{printf "%d MB", v/1048576}'; }
@@ -96,12 +107,13 @@ status() {
     echo "zram: off"
   fi
   if [ -r "$KSM/run" ]; then
-    local run shared sharing profit
+    local run shared sharing
     run="$(cat "$KSM/run")"; shared="$(cat "$KSM/pages_shared")"; sharing="$(cat "$KSM/pages_sharing")"
-    profit="$(cat "$KSM/general_profit" 2>/dev/null || echo 0)"
     local page; page="$(getconf PAGESIZE)"
-    if [ "$run" = 1 ]; then
-      echo "ksm: on, $(mb $((sharing * page))) of pages merged into $(mb $((shared * page))), profit $(mb "$profit"), $(cat "$KSM/full_scans") full scans"
+    if [ "$run" = 1 ] || [ "$shared" != 0 ]; then
+      # "mappings" counts a page once for every process that maps it, so pages that forked
+      # processes already shared are in it: the memory saved is less (see docs/oci-a1.md).
+      echo "ksm: $([ "$run" = 1 ] && echo on || echo stopped), $(mb $((sharing * page))) of mappings merged into $(mb $((shared * page))), $(cat "$KSM/full_scans") full scans"
     else
       echo "ksm: off"
     fi

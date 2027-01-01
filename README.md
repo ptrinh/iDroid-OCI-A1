@@ -165,6 +165,7 @@ For both systems:
 | `IDROID_VNC_WIDTH` | the viewer's width (720 for a phone) | a wider screen is scaled down to this for VNC |
 | `IDROID_VNC_CTRL_CMD` | `0` | `1` turns Control into Command, for a PC keyboard driving macOS |
 | `IDROID_KEEP_FIRMWARE` | `0` | `1` keeps the downloaded firmware after the install |
+| `IDROID_KSM` | `1` | lets the host's kernel merge this container's memory pages with identical pages of other containers. It only permits: nothing is merged until KSM runs on the host (`scripts/a1-host-memory.sh on ksm`, see [Several machines on one VM](#several-machines-on-one-vm)). `0` keeps this container out of it |
 
 For iOS:
 
@@ -330,7 +331,7 @@ several agents:
 - **Each install is its own machine.** `fwprep` gives every volume a serial number, board
   serial, hardware UUID, ECID and MAC addresses of its own, drawn at random and kept across
   restarts and updates. Install each machine afresh: a copied volume is the same machine
-  twice. `IDROID_MAC_COMPUTER_NAME`, `IDROID_MAC_FULL_NAME` and `IDROID_MAC_PASSWORD` name
+  twice (`scripts/a1-clone.sh`, below, removes the copy's identity so that it gets a new one). `IDROID_MAC_COMPUTER_NAME`, `IDROID_MAC_FULL_NAME` and `IDROID_MAC_PASSWORD` name
   and lock each one.
 - **One service per machine**: copy the `mac` (or `ios`) service in the Compose file with a
   name, a volume and a pair of ports of its own (8082 and 5902, and so on), and make one
@@ -343,9 +344,21 @@ several agents:
   renderer, no widgets, no screen saver, a one-colour desktop, a viewer that costs nothing
   while nobody looks, and a compositor that draws only the frames somebody reads. The
   measurements are in [docs/oci-a1.md](docs/oci-a1.md).
-- **In progress, not yet measured**: sharing memory between machines instead of merely
-  shrinking each one: compressed swap on the host for machines nobody is using, one read-only
-  copy of the system for all containers, and merging identical pages (KSM).
+
+**Sharing memory between machines.** Three more things let machines share memory instead of
+each merely being small. Two are the host's kernel's, which no container can switch, so they
+are a script to run on the VM (`sudo scripts/a1-host-memory.sh on|off|status`, and `install`
+to have them at every boot); nothing in the containers needs changing for them. Measured with
+two Macs side by side; iOS has not been measured yet. The numbers are in
+[docs/oci-a1.md](docs/oci-a1.md#several-machines-memory-that-is-shared-or-put-away).
+
+| What | How to turn it on | Default | Measured with two Macs |
+| --- | --- | --- | --- |
+| **Compressed swap in RAM (zram)**: a machine nobody is using is squeezed out of memory | host: `sudo scripts/a1-host-memory.sh on zram`; `park NAME` puts one away at once | off | an idle Mac went from 5.4 GB in memory to 0.4 GB plus 0.8 GB compressed; the first click afterwards took 2.6 s in place of 2.05 s, the next was as before |
+| **Merging identical pages (KSM)** | container: `IDROID_KSM=1`; host: `sudo scripts/a1-host-memory.sh on ksm` | container: on (it only permits). Host: off | 5.5 GB of anonymous memory for the pair became 3.6 GB; the kernel's scanner took 6% of a core for as long as it ran. Not for machines whose users must not learn about one another: merging can be timed |
+| **One copy of the system**: a new machine whose system files are hard links to an installed one's | `scripts/a1-clone.sh VOLUME FROM TO mac` (experimental; read its head first) | off | the clone added 7.7 GB to the first machine's 31 GB and charged 0.9 GB of file pages where the first charged 2.4 GB. Machines that share files must run the same image |
+
+Turn zram on first: it costs nothing until memory runs short.
 
 The CPU is the limit before the memory is: four cores draw every pixel of every machine, so
 machines in use at the same moment slow one another down.

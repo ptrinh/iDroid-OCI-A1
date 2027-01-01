@@ -30,10 +30,13 @@ if [ "${IDROID_KSM:-0}" = "1" ] && [ -z "${IDROID_KSM_DONE:-}" ]; then
   export IDROID_KSM_DONE=1
   exec python3 -c '
 import ctypes, os, sys
-libc = ctypes.CDLL(None, use_errno=True)
-if libc.prctl(67, 1, 0, 0, 0) != 0:  # PR_SET_MEMORY_MERGE
+try:
+    libc = ctypes.CDLL(None, use_errno=True)
+    if libc.prctl(67, 1, 0, 0, 0) != 0:  # PR_SET_MEMORY_MERGE
+        raise OSError(os.strerror(ctypes.get_errno()))
+except Exception as e:  # an older kernel, or no prctl: start as without it
     print("[idroid] IDROID_KSM=1: this kernel does not take PR_SET_MEMORY_MERGE (%s); "
-          "pages will not be merged" % os.strerror(ctypes.get_errno()), file=sys.stderr, flush=True)
+          "pages will not be merged" % e, file=sys.stderr, flush=True)
 os.execv(sys.argv[1], sys.argv[1:])
 ' "$0" "$@"
 fi

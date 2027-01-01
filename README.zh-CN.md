@@ -154,6 +154,7 @@ Control Center。在 macOS 上，鼠标、滚轮和键盘都会传入，⌘ 是�
 | `IDROID_VNC_WIDTH` | 查看器的宽度（手机为 720） | 更宽的屏幕在 VNC 中会缩小到此宽度 |
 | `IDROID_VNC_CTRL_CMD` | `0` | `1` 把 Control 变成 Command，便于用 PC 键盘操作 macOS |
 | `IDROID_KEEP_FIRMWARE` | `0` | `1` 在安装后保留下载的固件 |
+| `IDROID_KSM` | `1` | 允许主机内核把本容器的内存页与其他容器中内容相同的页合并。仅仅是允许：在主机开启 KSM（`scripts/a1-host-memory.sh on ksm`，见[一台虚拟机上的多台机器](#一台虚拟机上的多台机器)）之前不会合并任何页。设为 `0` 则本容器不参与 |
 
 仅 iOS：
 
@@ -300,7 +301,7 @@ docker compose -f docker-compose.oci-a1.yml down -v           # remove both syst
 
 - **每次安装都是一台独立的机器。** `fwprep` 为每个卷随机生成自己的序列号、主板序列号、硬件
   UUID、ECID 和 MAC 地址，并在重启和更新后保持不变。请逐台全新安装：复制出来的卷等于同一台
-  机器出现两次。用 `IDROID_MAC_COMPUTER_NAME`、`IDROID_MAC_FULL_NAME` 和
+  机器出现两次（下文的 `scripts/a1-clone.sh` 会删除副本的身份记录，让它获得新的身份）。用 `IDROID_MAC_COMPUTER_NAME`、`IDROID_MAC_FULL_NAME` 和
   `IDROID_MAC_PASSWORD` 为每台机器命名并设置密码。
 - **每台机器一个 service**：把 Compose 文件里的 `mac`（或 `ios`）service 复制一份，换上自己的
   名称、卷和一对端口（8082 和 5902，依此类推），并在 Guacamole 里为每台建一个连接。
@@ -310,8 +311,20 @@ docker compose -f docker-compose.oci-a1.yml down -v           # remove both syst
   降到约 160 个、3.5 GB），渲染器只用一个 malloc arena，没有小组件，没有屏幕保护，纯色桌面，
   无人观看时查看器零开销，合成器只绘制有人读取的帧。测量数据见
   [docs/oci-a1.md](docs/oci-a1.md)。
-- **进行中，尚未测量**：在机器之间共享内存，而不只是缩小每一台：主机上的压缩 swap（针对无人
-  使用的机器）、所有容器共用一份只读系统，以及合并相同的内存页（KSM）。
+
+**在机器之间共享内存。** 另有三种办法让机器共享内存，而不只是把每一台缩小。其中两种属于主机
+内核，容器无法开关，所以是一个在虚拟机上运行的脚本（`sudo scripts/a1-host-memory.sh
+on|off|status`，用 `install` 让它每次开机自动开启）；容器本身无需任何改动。下面的数据是两台
+Mac 并行运行时测得的；iOS 尚未测量。详见
+[docs/oci-a1.md](docs/oci-a1.md#several-machines-memory-that-is-shared-or-put-away)。
+
+| 办法 | 如何开启 | 默认 | 两台 Mac 的实测 |
+| --- | --- | --- | --- |
+| **内存中的压缩 swap（zram）**：无人使用的机器被挤出内存 | 主机：`sudo scripts/a1-host-memory.sh on zram`；`park 名称` 立即收起一台 | 关 | 一台空闲的 Mac 从占用 5.4 GB 内存降到 0.4 GB 加 0.8 GB 压缩数据；之后第一次点击耗时 2.6 秒（原为 2.05 秒），再下一次恢复如常 |
+| **合并相同的内存页（KSM）** | 容器：`IDROID_KSM=1`；主机：`sudo scripts/a1-host-memory.sh on ksm` | 容器：开（仅是允许）。主机：关 | 两台合计 5.5 GB 的匿名内存降到 3.6 GB；内核的扫描线程在开启期间一直占用一个核心的 6%。使用者之间不应互相获知信息的机器不要开启：页合并可以通过计时被探测 |
+| **共用一份系统**：新机器的系统文件是指向已安装机器文件的硬链接 | `scripts/a1-clone.sh VOLUME FROM TO mac`（实验性；请先阅读脚本开头的说明） | 关 | 克隆只在第一台的 31 GB 之外多占 7.7 GB，计入其容器的文件页为 0.9 GB，而第一台为 2.4 GB。共用文件的机器必须运行同一个镜像 |
+
+建议先开启 zram：在内存不足之前它没有任何开销。
 
 先到的瓶颈是 CPU 而不是内存：四个核心要绘制所有机器的每一个像素，同时使用的机器会互相拖慢。
 
