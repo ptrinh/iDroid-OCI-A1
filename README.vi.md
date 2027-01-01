@@ -184,7 +184,7 @@ Riêng macOS:
 | `IDROID_MAC_WIDGETS` | `0` | `1` giữ widget trên desktop và Notification Centre (chín tiến trình, khoảng 0,3 GB) |
 | `IDROID_MAC_STORAGE` | `1` | bản cài mới được dọn khoảng 5 GB ứng dụng, font và dữ liệu ngôn ngữ trước lần khởi động đầu (từ `storage` bên dưới); `0` cài đầy đủ |
 | `IDROID_MAC_TRIM` | `all` | những thứ tắt thêm, xem bên dưới. iOS có biến tương tự `IDROID_IOS_TRIM` (`services`, `motion`, `all`), mặc định cũng là `all` |
-| `IDROID_MAC_DISABLE_JOBS` | 29 nhãn launchd | các dịch vụ không bao giờ khởi động: iCloud, Photos, Software Update, định vị, lập lịch chạy nền, Wi-Fi, thiết bị gần, media remote, các dịch vụ của Siri, đo lường từ xa, widget. Đặt danh sách riêng của bạn, hoặc để trống nếu không muốn tắt gì |
+| `IDROID_MAC_DISABLE_JOBS` | 28 nhãn launchd | các dịch vụ không bao giờ khởi động: iCloud, Photos, Software Update, định vị, lập lịch chạy nền, Wi-Fi, thiết bị gần, media remote, các dịch vụ của Siri, đo lường từ xa, widget. Đặt danh sách riêng của bạn, hoặc để trống nếu không muốn tắt gì |
 | `IDROID_MAC_LAZY_JOBS` | `com.apple.chronod com.apple.systemsettingsagent` | các dịch vụ chỉ khởi động khi được gọi lần đầu, không phải lúc đăng nhập |
 | `LP_NUM_THREADS` | số CPU được cấp, tối đa 2 | số luồng của bộ dựng hình phần mềm |
 | `IDROID_LINK_PACE` | `1` | bộ tổng hợp hình chỉ vẽ những khung người xem đọc được; `0` để nó chạy tự do (nhìn chậm hơn) |
@@ -198,7 +198,7 @@ trong `all`: macOS do `a1` cài mới được dọn một lần trước lần 
 
 | Từ | Tắt | Bạn mất |
 | --- | --- | --- |
-| `services` | 19 dịch vụ khởi động khi cần rồi chạy luôn | truy cập dữ liệu của Contacts, Calendar và Clock, tra vị trí của Maps và Weather, gợi ý của Siri |
+| `services` | 18 dịch vụ khởi động khi cần rồi chạy luôn | truy cập dữ liệu của Contacts, Calendar và Clock, tra vị trí của Maps và Weather, gợi ý của Siri |
 | `motion` | hoạt ảnh cửa sổ, Dock và Finder; bật Reduce Motion. *Một lần* | các hoạt ảnh |
 | `widgets` | trình chủ widget | không mất thêm gì với `a1`, vì đã tắt sẵn |
 | `all` | cả ba mục trên | |

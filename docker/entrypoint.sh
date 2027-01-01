@@ -80,11 +80,12 @@ case "$PROFILE" in
       # discovery and the media remote. The guest's network is not a Wi-Fi card, a cloud
       # host has no device near it, and nothing here has media keys.
       # And what is left of Siri, which fwprep removes for every macOS root: its action and
-      # suggestion daemons. (Spotlight's agent stays: the Dock's Apps launcher is its window. So does linkd,
-      # App Intents: with it left out that window opens and lists no app.)
+      # suggestion daemons. (Spotlight's agent stays: the Dock's Apps launcher is its window. So do linkd, App
+      # Intents, and duetexpertd, app suggestions: with either left out that window opens and
+      # lists no app.)
       # Telemetry with nobody to report to: rtcreportingd, the power-telemetry registration,
       # input analytics, the wallpaper export.
-      A1_MAC_JOBS="com.apple.CoreLocationAgent com.apple.photoanalysisd com.apple.photolibraryd com.apple.replayd com.apple.biometrickitd com.apple.cloudd com.apple.dasd com.apple.locationd com.apple.mobileassetd com.apple.softwareupdated com.apple.suhelperd com.apple.systemkeychain com.apple.airportd com.apple.wifi.WiFiAgent com.apple.wifip2pd com.apple.nearbyd com.apple.mediaremoted com.apple.mediaremoteagent com.apple.siriactionsd com.apple.intelligentroutingd com.apple.milod com.apple.contextstored com.apple.ContextStoreAgent com.apple.duetexpertd com.apple.rtcreportingd com.apple.PerfPowerTelemetryClientRegistrationService com.apple.inputanalyticsd com.apple.wallpaper.export"
+      A1_MAC_JOBS="com.apple.CoreLocationAgent com.apple.photoanalysisd com.apple.photolibraryd com.apple.replayd com.apple.biometrickitd com.apple.cloudd com.apple.dasd com.apple.locationd com.apple.mobileassetd com.apple.softwareupdated com.apple.suhelperd com.apple.systemkeychain com.apple.airportd com.apple.wifi.WiFiAgent com.apple.wifip2pd com.apple.nearbyd com.apple.mediaremoted com.apple.mediaremoteagent com.apple.siriactionsd com.apple.intelligentroutingd com.apple.milod com.apple.contextstored com.apple.ContextStoreAgent com.apple.rtcreportingd com.apple.PerfPowerTelemetryClientRegistrationService com.apple.inputanalyticsd com.apple.wallpaper.export"
       # Widgets: no widget host (chronod) unless IDROID_MAC_WIDGETS=1. On the desktop and in
       # Notification Centre they were nine processes and some 0.3 GB, redrawn on llvmpipe.
       [ "${IDROID_MAC_WIDGETS:-0}" = "1" ] || A1_MAC_JOBS="$A1_MAC_JOBS com.apple.chronod"
@@ -154,7 +155,7 @@ if [ "$DEVICE" = "$MAC_DEVICE" ]; then
     esac
   done
   case "$MAC_TRIM" in *" services "*|*" all "*)
-    MAC_TRIM_JOBS="$MAC_TRIM_JOBS com.apple.contextstored com.apple.ContextStoreAgent com.apple.siriactionsd com.apple.intelligentroutingd com.apple.milod com.apple.inputanalyticsd com.apple.duetexpertd com.apple.contactsd com.apple.calaccessd com.apple.mobiletimerd com.apple.replicatord com.apple.nearbyd com.apple.wifip2pd com.apple.mediaremoted com.apple.mediaremoteagent com.apple.geod com.apple.rtcreportingd com.apple.PerfPowerTelemetryClientRegistrationService com.apple.wallpaper.export" ;;
+    MAC_TRIM_JOBS="$MAC_TRIM_JOBS com.apple.contextstored com.apple.ContextStoreAgent com.apple.siriactionsd com.apple.intelligentroutingd com.apple.milod com.apple.inputanalyticsd com.apple.contactsd com.apple.calaccessd com.apple.mobiletimerd com.apple.replicatord com.apple.nearbyd com.apple.wifip2pd com.apple.mediaremoted com.apple.mediaremoteagent com.apple.geod com.apple.rtcreportingd com.apple.PerfPowerTelemetryClientRegistrationService com.apple.wallpaper.export" ;;
   esac
   case "$MAC_TRIM" in *" widgets "*|*" all "*) MAC_TRIM_JOBS="$MAC_TRIM_JOBS com.apple.chronod" ;; esac
   case "$MAC_TRIM" in *" motion "*|*" all "*) MAC_PREFS+=(motion) ;; esac
