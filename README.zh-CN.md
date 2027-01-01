@@ -307,10 +307,10 @@ docker compose -f docker-compose.oci-a1.yml down -v           # remove both syst
   `IDROID_MAC_PASSWORD` 为每台机器命名并设置密码。
 - **每台机器一个 service**：把 Compose 文件里的 `mac`（或 `ios`）service 复制一份，换上自己的
   名称、卷和一对端口（8082 和 5902，依此类推），并在 Guacamole 里为每台建一个连接。
-- **能放下多少。** 一台停在桌面的 macOS 约占 3.5 GB（首次启动时最多 8 GB），一台 iPhone 约
+- **能放下多少。** 一台停在桌面的 macOS 约占 3.2 GB（首次启动时最多 8 GB），一台 iPhone 约
   2 GB，所以 24 GB 可以放下两台 Mac 和一台 iPhone 且仍有余量。新机器的首次启动请逐台进行。
 - **为缩小每台机器做了什么**：`a1` 配置的服务列表和 `all` 精简（macOS 从 230 个进程、4.5 GB
-  降到约 160 个、3.5 GB），渲染器只用一个 malloc arena，没有小组件，没有屏幕保护，纯色桌面，
+  降到约 140 个、3.2 GB），渲染器只用一个 malloc arena，没有小组件，没有屏幕保护，纯色桌面，
   无人观看时查看器零开销，合成器只绘制有人读取的帧。测量数据见
   [docs/oci-a1.md](docs/oci-a1.md)。
 

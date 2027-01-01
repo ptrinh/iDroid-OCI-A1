@@ -323,11 +323,11 @@ hoặc cho nhiều agent:
   khoá từng máy.
 - **Mỗi máy một service**: chép service `mac` (hoặc `ios`) trong file Compose với tên, volume
   và cặp cổng riêng (8082 và 5902, v.v.), rồi tạo cho mỗi máy một kết nối Guacamole.
-- **Chứa được bao nhiêu.** Một macOS ở desktop giữ khoảng 3,5 GB (tới 8 GB trong lần khởi động
+- **Chứa được bao nhiêu.** Một macOS ở desktop giữ khoảng 3,2 GB (tới 8 GB trong lần khởi động
   đầu tiên), một iPhone khoảng 2 GB, nên 24 GB chứa được hai Mac và một iPhone mà vẫn dư. Cho
   các máy mới qua lần khởi động đầu từng cái một.
 - **Những gì đã làm để mỗi máy nhỏ lại**: danh sách dịch vụ và mức trim `all` của cấu hình `a1`
-  (macOS từ 230 tiến trình và 4,5 GB xuống khoảng 160 và 3,5 GB), một malloc arena cho bộ
+  (macOS từ 230 tiến trình và 4,5 GB xuống khoảng 140 và 3,2 GB), một malloc arena cho bộ
   dựng hình, không widget, không screen saver, desktop một màu, trang xem không tốn gì khi
   không ai nhìn, và bộ tổng hợp hình chỉ vẽ những khung có người đọc. Số đo nằm ở
   [docs/oci-a1.md](docs/oci-a1.md).

@@ -338,11 +338,11 @@ several agents:
 - **One service per machine**: copy the `mac` (or `ios`) service in the Compose file with a
   name, a volume and a pair of ports of its own (8082 and 5902, and so on), and make one
   Guacamole connection for each.
-- **What fits.** A macOS at the desktop holds about 3.5 GB (up to 8 GB during its very first
+- **What fits.** A macOS at the desktop holds about 3.2 GB (up to 8 GB during its very first
   boot), an iPhone about 2 GB, so 24 GB takes two Macs and an iPhone with room to spare.
   Bring new machines through their first boot one at a time.
 - **What was done to make them small**: the `a1` profile's job lists and `all` trim (230
-  processes and 4.5 GB down to about 160 and 3.5 GB for macOS), one malloc arena for the
+  processes and 4.5 GB down to about 140 and 3.2 GB for macOS), one malloc arena for the
   renderer, no widgets, no screen saver, a one-colour desktop, a viewer that costs nothing
   while nobody looks, and a compositor that draws only the frames somebody reads. The
   measurements are in [docs/oci-a1.md](docs/oci-a1.md).
