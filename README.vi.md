@@ -199,7 +199,7 @@ giờ bật nếu bạn không ghi rõ:
 | `motion` | hoạt ảnh cửa sổ, Dock và Finder; bật Reduce Motion. *Một lần* | các hoạt ảnh |
 | `widgets` | trình chủ widget | không mất thêm gì với `a1`, vì đã tắt sẵn |
 | `all` | cả ba mục trên | |
-| `storage` | xoá khoảng 45 ứng dụng, font tiếng Nhật và Hàn, dữ liệu các ngôn ngữ khác, ảnh nền không dùng và log. *Một lần, và vĩnh viễn*: chỉ cài lại mới có lại, nên `all` không bao gồm nó | các ứng dụng và ngôn ngữ đó. Tiếng Anh, tiếng Việt và tiếng Trung được giữ |
+| `storage` | **tạm khoá: khi thử nó làm macOS không đăng nhập được nữa, nên image bỏ qua từ này.** Nó xoá khoảng 45 ứng dụng, font tiếng Nhật và Hàn, dữ liệu các ngôn ngữ khác, ảnh nền không dùng và log. *Một lần, và vĩnh viễn*: chỉ cài lại mới có lại, nên `all` không bao gồm nó | các ứng dụng và ngôn ngữ đó. Tiếng Anh, tiếng Việt và tiếng Trung được giữ |
 
 ```yaml
     environment:

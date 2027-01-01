@@ -213,7 +213,7 @@ unless you name it:
 | `motion` | window, Dock and Finder animations; turns Reduce Motion on. *Once* | the animations |
 | `widgets` | the widget host | nothing more under `a1`, where it is already off |
 | `all` | the three above | |
-| `storage` | deletes about 45 apps, Japanese and Korean fonts, other languages' data, unused wallpapers and logs. *Once, and for good*: only a reinstall brings them back, so `all` leaves it out | those apps and languages. English, Vietnamese and Chinese stay |
+| `storage` | **disabled for now: in testing it left macOS unable to sign in, so the image ignores the word.** It deletes about 45 apps, Japanese and Korean fonts, other languages' data, unused wallpapers and logs. *Once, and for good*: only a reinstall brings them back, so `all` leaves it out | those apps and languages. English, Vietnamese and Chinese stay |
 
 ```yaml
     environment:

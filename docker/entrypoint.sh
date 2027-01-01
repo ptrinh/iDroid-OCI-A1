@@ -133,7 +133,13 @@ if [ "$DEVICE" = "$MAC_DEVICE" ]; then
   esac
   case "$MAC_TRIM" in *" widgets "*|*" all "*) MAC_TRIM_JOBS="$MAC_TRIM_JOBS com.apple.chronod" ;; esac
   case "$MAC_TRIM" in *" motion "*|*" all "*) MAC_PREFS+=(motion) ;; esac
-  case "$MAC_TRIM" in *" storage "*) MAC_PREFS+=(storage) ;; esac
+  # Held back: on a root it was run on, macOS could no longer sign in (SecurityAgent dies at the
+  # login window). Until the group that does it is found, the word is refused unless forced.
+  case "$MAC_TRIM" in *" storage "*)
+    if [ "${IDROID_MAC_STORAGE_FORCE:-0}" = "1" ]; then MAC_PREFS+=(storage)
+    else echo "[idroid] IDROID_MAC_TRIM: storage is disabled for now, it broke sign-in in testing; nothing was deleted" >&2
+    fi ;;
+  esac
   if [ -n "$MAC_TRIM_JOBS" ]; then
     export IDROID_MAC_DISABLE_JOBS="${IDROID_MAC_DISABLE_JOBS:-}$MAC_TRIM_JOBS"
   fi
