@@ -291,6 +291,7 @@ liệu. Hệ được cài bởi image cũ sẽ tự được cập nhật ở m
 | macOS dừng sớm lúc khởi động | thiếu terminal: chạy với `-t` hoặc `tty: true` |
 | macOS mất thanh menu sau khi cập nhật hoặc đổi danh sách dịch vụ | khởi động lại container một lần |
 | Một nhân CPU trở lên bận dù không ai dùng macOS | màn hình đăng nhập đang treo: hãy đăng nhập. Hoặc screen saver đã bị bật lại |
+| iOS vuốt và cuộn chậm | mọi điểm ảnh do CPU vẽ. Đặt `IDROID_IOS_DISPLAY: "780x1688@2"` rồi khởi động lại: ít điểm ảnh hơn 2,25 lần, số khung hình tăng khoảng gấp đôi (đo được 4,8 lên 10,9 khung/giây). Cái giá: thanh trạng thái mất đồng hồ và một biểu tượng trên thanh công cụ Safari vẽ sai. Bỏ biến đi là trở lại như cũ |
 | Mọi thứ vẽ chậm | không có GPU, CPU phải vẽ. Dùng `IDROID_MAC_PANEL` nhỏ hơn, thêm `motion` vào `IDROID_MAC_TRIM`, giữ desktop một màu |
 | Hai con trỏ trong Guacamole | đặt cursor của kết nối thành `remote` |
 | Guacamole chậm và mạng bận | encodings của kết nối không phải `tight zlib raw` |

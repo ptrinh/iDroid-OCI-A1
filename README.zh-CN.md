@@ -277,6 +277,7 @@ docker compose -f docker-compose.oci-a1.yml down -v           # remove both syst
 | macOS 在启动早期停住 | 没有终端：用 `-t` 或 `tty: true` 运行 |
 | 更新或修改服务列表后 macOS 没有菜单栏 | 把容器重启一次 |
 | 没人使用 macOS 却有一个以上核心繁忙 | 登录窗口挂着：请登录。或者屏幕保护程序被重新打开了 |
+| iOS 滑动和滚动很慢 | 所有像素都由 CPU 绘制。设置 `IDROID_IOS_DISPLAY: "780x1688@2"` 并重启：像素减少到 1/2.25，帧数约翻倍（实测 4.8 到 10.9 帧/秒）。代价：状态栏的时钟消失，Safari 工具栏有一个图标显示不正确。去掉该变量即可恢复 |
 | 所有绘制都很慢 | 没有 GPU，由 CPU 绘制。使用更小的 `IDROID_MAC_PANEL`，在 `IDROID_MAC_TRIM` 中加入 `motion`，保留纯色桌面 |
 | Guacamole 中有两个指针 | 把连接的 cursor 设为 `remote` |
 | Guacamole 很慢且网络繁忙 | 连接的 encodings 不是 `tight zlib raw` |

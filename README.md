@@ -305,6 +305,7 @@ more after an update (see above).
 | macOS stops early in boot | no terminal: run with `-t` or `tty: true` |
 | macOS has no menu bar after an update or a changed job list | restart the container once |
 | A core or more busy with nobody using macOS | the login window is up: sign in. Or the screen saver was turned back on |
+| iOS is slow to swipe and scroll | every pixel is drawn on the CPU. Set `IDROID_IOS_DISPLAY: "780x1688@2"` and restart: 2.25 times fewer pixels, and about twice the frames (4.8 to 10.9 a second, measured). The price: the status bar loses its clock and one Safari toolbar icon is drawn wrongly. Unset it to go back |
 | Everything is slow to draw | there is no GPU: the CPU draws. iOS: set `IDROID_IOS_DISPLAY=780x1688@2`. macOS: Use a smaller `IDROID_MAC_PANEL`, add `motion` to `IDROID_MAC_TRIM`, keep the one-colour desktop |
 | Two pointers in Guacamole | set the connection's cursor to `remote` |
 | Guacamole is slow and the network is busy | the connection's encodings are not `tight zlib raw` |
