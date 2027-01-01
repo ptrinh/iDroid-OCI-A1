@@ -292,3 +292,33 @@ nothing. The host's side is never switched from a container: zram and KSM are
 `scripts/a1-clone.sh`. For several machines on one A1, zram is the one to turn on first: it
 costs nothing until memory is short, and an idle Mac then shrinks to about 1.2 GB.
 
+*macOS, what the `a1` profile leaves out.* One root on 2 CPUs (`--cpus 2 -m 9g`), signed in,
+left for three minutes and then watched for 60 seconds with no viewer. `gpu-host`'s memory
+differs by 0.2 GB from one boot to the next, so smaller differences mean nothing.
+
+| | processes | anonymous memory, GB | idle CPU, ms a second |
+| --- | --- | --- | --- |
+| before: screen saver running, widgets, every on-demand service | 171 | 5.9 | about 2000 |
+| screen saver off, no Wi-Fi, nearby-device or media daemons | 159 | 3.6 | 6 |
+| the same, widgets on (`IDROID_MAC_WIDGETS=1`) and `IDROID_MAC_TRIM` empty | 152 | 3.3 | 7 |
+| `IDROID_MAC_TRIM=all` (the default) | 130 to 139 | 2.9 to 3.3 | 5 to 6 |
+| a new install with the storage trim | 125 | 2.7 | 33 (`UserEventAgent`, right after the trim) |
+
+The idle CPU was the screen saver: after some minutes idle macOS played the aerial film, a
+core of video decoding and most of another in `gpu-host`, for nobody. With Wi-Fi's daemons off
+Safari still loads pages (the network is `idroid-dns`'s `en0`). The Spotlight agent stays:
+the Dock's Apps launcher opens nothing without it. Seventeen more on-demand jobs were tried
+off on top of `all` (117 processes): no memory that could be told from the noise, so they are
+not in it.
+
+The storage trim took a new 30.4 GB root to 25.1 GB, and after it macOS signs in, and
+Terminal, System Settings and Safari (a Chinese page) open. Each group was taken out on its
+own and sign-in tried: apps, other languages' data, fonts, wallpapers, Siri and Spotlight
+assets and eleven frameworks' resources passed; `AvatarKitContent.framework` did not
+(`SecurityAgent` dies at the login window with a nil file URL, and nobody can sign in), so it
+stays.
+
+Dragging a Terminal window for 10 seconds gave 8 to 16 frames a second at 0.9 to 1.8 cores
+whatever was set: `IDROID_REFRESH=60`, `IDROID_WEB_QUALITY=60` with `IDROID_WEB_WIDTH=960`,
+and a 1024x640 panel all landed inside the spread of the default's own runs, so none of them
+became a default.

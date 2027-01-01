@@ -95,10 +95,12 @@ STORAGE_UTILITIES = [
 STORAGE_ASSETS = ["UAF_Siri_Understanding", "UAF_Siri_PlatformAssets", "SpotlightResources",
                   "TTSAXResourceModelAssets", "ContextKit"]
 # Resources of frameworks whose code is in the dyld cache: picture and speech analysis
-# models, Siri's interface, avatars, slideshows, ringtones, VoiceOver.
+# models, Siri's interface, slideshows, ringtones, VoiceOver. AvatarKitContent is not here:
+# the login window draws the account's picture from it, and without it SecurityAgent dies
+# there and nobody can sign in.
 STORAGE_FRAMEWORKS = ["MediaAnalysis", "CoreSceneUnderstanding", "CVNLP", "TextToSpeechMauiSupport",
                       "TuriCore", "CoreHandwriting", "VisualIntelligence", "SiriUI",
-                      "AvatarKitContent", "Slideshows", "ToneLibrary", "ScreenReader"]
+                      "Slideshows", "ToneLibrary", "ScreenReader"]
 # The installer's seed of the Data volume (fwprep copies it once, at install), Siri's flow
 # plugins, and Automator's actions (its app goes too).
 STORAGE_SYSTEM = ["Templates/Data", "Assistant/FlowDelegatePlugins", "Automator"]

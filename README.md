@@ -197,6 +197,7 @@ For macOS:
 | `IDROID_MAC_WALLPAPER` | `#1D2545` | the desktop as one colour (`#RRGGBB`); empty keeps Apple's picture. *Once* |
 | `IDROID_MAC_SCREENSAVER` | `0` | `1` keeps the screen saver. Its film is decoded and drawn on the CPU: about 1.6 cores for as long as the desktop is left alone |
 | `IDROID_MAC_WIDGETS` | `0` | `1` keeps desktop and Notification Centre widgets (nine processes, about 0.3 GB) |
+| `IDROID_MAC_STORAGE` | `1` | a new install is trimmed of about 5 GB of apps, fonts and language data before its first start (the `storage` word below); `0` installs everything |
 | `IDROID_MAC_TRIM` | `all` | what more is turned off, see below |
 | `IDROID_MAC_DISABLE_JOBS` | 30 launchd labels | services that never start: iCloud, Photos, Software Update, location, App Intents, background scheduling, Wi-Fi, nearby devices, media remote, Siri's daemons, telemetry, widgets. Set it to your own list, or empty for none |
 | `IDROID_MAC_LAZY_JOBS` | `com.apple.chronod com.apple.systemsettingsagent` | services started when first asked for, not at login |
@@ -205,8 +206,9 @@ For macOS:
 | `IDROID_GPU` | `1` | `0` starts no GPU host (macOS then shows nothing) |
 
 `IDROID_MAC_TRIM` takes one or more of these words, separated by spaces or commas. The default
-is `all` here too, and `IDROID_MAC_TRIM: ""` (empty) keeps everything. `storage` is never on
-unless you name it:
+is `all` here too, and `IDROID_MAC_TRIM: ""` (empty) keeps everything. `storage` is not part of
+`all`: a macOS that `a1` installs gets it once before its first start (`IDROID_MAC_STORAGE: "0"`
+declines), and one that is already installed only when you name it:
 
 | Word | Turns off | You lose |
 | --- | --- | --- |
@@ -214,7 +216,7 @@ unless you name it:
 | `motion` | window, Dock and Finder animations; turns Reduce Motion on. *Once* | the animations |
 | `widgets` | the widget host | nothing more under `a1`, where it is already off |
 | `all` | the three above | |
-| `storage` | **disabled for now: in testing it left macOS unable to sign in, so the image ignores the word.** It deletes about 45 apps, Japanese and Korean fonts, other languages' data, unused wallpapers and logs. *Once, and for good*: only a reinstall brings them back, so `all` leaves it out | those apps and languages. English, Vietnamese and Chinese stay |
+| `storage` | deletes about 45 apps, Japanese and Korean fonts, other languages' data, unused wallpapers and logs. *Once, and for good*: only a reinstall brings them back, so `all` leaves it out | those apps and languages. English, Vietnamese and Chinese stay |
 
 ```yaml
     environment:

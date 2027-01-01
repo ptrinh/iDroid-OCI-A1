@@ -173,6 +173,7 @@ Control Center。在 macOS 上，鼠标、滚轮和键盘都会传入，⌘ 是�
 | `IDROID_MAC_WALLPAPER` | `#1D2545` | 纯色桌面（`#RRGGBB`）；留空则保留 Apple 的壁纸。*一次* |
 | `IDROID_MAC_SCREENSAVER` | `0` | `1` 保留屏幕保护程序。它的影片由 CPU 解码和绘制：桌面闲置期间约占 1.6 个核心 |
 | `IDROID_MAC_WIDGETS` | `0` | `1` 保留桌面和通知中心的小组件（九个进程，约 0.3 GB） |
+| `IDROID_MAC_STORAGE` | `1` | 新安装在首次启动前删去约 5 GB 的应用、字体和语言数据（即下文的 `storage`）；`0` 则完整安装 |
 | `IDROID_MAC_TRIM` | `all` | 进一步关闭的内容，见下文。iOS 有对应的 `IDROID_IOS_TRIM`（`services`、`motion`、`all`），默认同样是 `all` |
 | `IDROID_MAC_DISABLE_JOBS` | 30 个 launchd 标签 | 永不启动的服务：iCloud、照片、软件更新、定位、App Intents、后台调度、Wi-Fi、附近设备、媒体遥控、Siri 的守护进程、遥测、小组件。可设为你自己的列表，或留空表示不禁用 |
 | `IDROID_MAC_LAZY_JOBS` | `com.apple.chronod com.apple.systemsettingsagent` | 首次被请求时才启动、而不是登录时启动的服务 |
@@ -182,7 +183,8 @@ Control Center。在 macOS 上，鼠标、滚轮和键盘都会传入，⌘ 是�
 
 `IDROID_MAC_TRIM` 接受下列一个或多个词，用空格或逗号分隔。本 fork 的 `a1` 配置力求最精简，
 所以默认是 `all`；每一项都会去掉一些你看得见的东西，`IDROID_MAC_TRIM: ""`（留空）则全部
-保留。`storage` 只有在你明确写出时才会启用：
+保留。`storage` 不包含在 `all` 里：`a1` 新安装的 macOS 会在首次启动前执行一次
+（`IDROID_MAC_STORAGE: "0"` 可以拒绝），已安装的 macOS 只有在你明确写出这个词时才会执行：
 
 | 词 | 关闭 | 你会失去 |
 | --- | --- | --- |
@@ -190,7 +192,7 @@ Control Center。在 macOS 上，鼠标、滚轮和键盘都会传入，⌘ 是�
 | `motion` | 窗口、Dock 和 Finder 动画；开启“减弱动态效果”。*一次* | 动画 |
 | `widgets` | 小组件宿主 | 在 `a1` 下已默认关闭，没有额外损失 |
 | `all` | 以上三项 | |
-| `storage` | **暂时停用：测试中它导致 macOS 无法登录，镜像会忽略这个词。** 它会删除约 45 个应用、日文和韩文字体、其他语言的数据、未使用的壁纸和日志。*一次，且不可恢复*：只有重装才能找回，所以 `all` 不包含它 | 这些应用和语言。英文、越南文和中文会保留 |
+| `storage` | 删除约 45 个应用、日文和韩文字体、其他语言的数据、未使用的壁纸和日志。*一次，且不可恢复*：只有重装才能找回，所以 `all` 不包含它 | 这些应用和语言。英文、越南文和中文会保留 |
 
 ```yaml
     environment:

@@ -123,7 +123,8 @@ if [ "$DEVICE" = "$MAC_DEVICE" ]; then
   #   motion    Reduce Motion, and no window, Dock or Finder animations.
   #   storage   deletes some 45 apps, Japanese and Korean fonts, other languages' data, unused wallpapers and
   #             logs from the root. For good: only a reinstall brings them back, so "all"
-  #             does not include it.
+  #             does not include it. A root the a1 profile installs gets it once, before its
+  #             first start (IDROID_MAC_STORAGE=0 declines): see the install step below.
   # This fork's a1 profile trims everything that can be put back ("all"); IDROID_MAC_TRIM=
   # (empty) turns that off. Upstream's behaviour is the empty default.
   [ "$PROFILE" = "a1" ] && IDROID_MAC_TRIM="${IDROID_MAC_TRIM-all}"
@@ -156,13 +157,7 @@ if [ "$DEVICE" = "$MAC_DEVICE" ]; then
   esac
   case "$MAC_TRIM" in *" widgets "*|*" all "*) MAC_TRIM_JOBS="$MAC_TRIM_JOBS com.apple.chronod" ;; esac
   case "$MAC_TRIM" in *" motion "*|*" all "*) MAC_PREFS+=(motion) ;; esac
-  # Held back: on a root it was run on, macOS could no longer sign in (SecurityAgent dies at the
-  # login window). Until the group that does it is found, the word is refused unless forced.
-  case "$MAC_TRIM" in *" storage "*)
-    if [ "${IDROID_MAC_STORAGE_FORCE:-0}" = "1" ]; then MAC_PREFS+=(storage)
-    else echo "[idroid] IDROID_MAC_TRIM: storage is disabled for now, it broke sign-in in testing; nothing was deleted" >&2
-    fi ;;
-  esac
+  case "$MAC_TRIM" in *" storage "*) MAC_PREFS+=(storage) ;; esac
   if [ -n "$MAC_TRIM_JOBS" ]; then
     export IDROID_MAC_DISABLE_JOBS="${IDROID_MAC_DISABLE_JOBS:-}$MAC_TRIM_JOBS"
   fi
@@ -192,6 +187,12 @@ fi
 mkdir -p "$FW_DIR"
 
 if [ ! -f "$ROOT_DIR/.system-volume" ] || [ ! -f "$ROOT_DIR/private/var/.data-volume" ]; then
+  # A macOS root the a1 profile installs gets the storage trim once, before its first start
+  # (about 5.7 GB of a 30 GB root): nothing of the user's is in it yet. IDROID_MAC_STORAGE=0
+  # declines. A root that is already there is only trimmed when IDROID_MAC_TRIM names storage.
+  if [ "$DEVICE" = "$MAC_DEVICE" ] && [ "$PROFILE" = "a1" ] && [ "${IDROID_MAC_STORAGE:-1}" != "0" ]; then
+    case " ${MAC_PREFS[*]} " in *" storage "*) ;; *) MAC_PREFS+=(storage) ;; esac
+  fi
   echo "[idroid] rootfs not initialized in $ROOT_DIR (device=$DEVICE)"
   LOCAL_IPSW="$(find "$FW_DIR" -maxdepth 1 -name '*.ipsw' | head -n 1 || true)"
   KEEP_FLAG=()

@@ -182,6 +182,7 @@ Riêng macOS:
 | `IDROID_MAC_WALLPAPER` | `#1D2545` | desktop một màu (`#RRGGBB`); để trống thì giữ ảnh nền của Apple. *Một lần* |
 | `IDROID_MAC_SCREENSAVER` | `0` | `1` giữ screen saver. Phim của nó được giải mã và vẽ bằng CPU: khoảng 1,6 nhân suốt thời gian desktop để yên |
 | `IDROID_MAC_WIDGETS` | `0` | `1` giữ widget trên desktop và Notification Centre (chín tiến trình, khoảng 0,3 GB) |
+| `IDROID_MAC_STORAGE` | `1` | bản cài mới được dọn khoảng 5 GB ứng dụng, font và dữ liệu ngôn ngữ trước lần khởi động đầu (từ `storage` bên dưới); `0` cài đầy đủ |
 | `IDROID_MAC_TRIM` | `all` | những thứ tắt thêm, xem bên dưới. iOS có biến tương tự `IDROID_IOS_TRIM` (`services`, `motion`, `all`), mặc định cũng là `all` |
 | `IDROID_MAC_DISABLE_JOBS` | 30 nhãn launchd | các dịch vụ không bao giờ khởi động: iCloud, Photos, Software Update, định vị, App Intents, lập lịch chạy nền, Wi-Fi, thiết bị gần, media remote, các dịch vụ của Siri, đo lường từ xa, widget. Đặt danh sách riêng của bạn, hoặc để trống nếu không muốn tắt gì |
 | `IDROID_MAC_LAZY_JOBS` | `com.apple.chronod com.apple.systemsettingsagent` | các dịch vụ chỉ khởi động khi được gọi lần đầu, không phải lúc đăng nhập |
@@ -191,8 +192,9 @@ Riêng macOS:
 
 `IDROID_MAC_TRIM` nhận một hoặc nhiều từ sau, cách nhau bằng dấu cách hoặc dấu phẩy. Cấu hình
 `a1` của fork này khởi đầu ở mức gọn nhất có thể nên mặc định là `all`; mỗi từ lấy đi một thứ
-bạn nhìn thấy được, và `IDROID_MAC_TRIM: ""` (để trống) giữ lại tất cả. `storage` không bao
-giờ bật nếu bạn không ghi rõ:
+bạn nhìn thấy được, và `IDROID_MAC_TRIM: ""` (để trống) giữ lại tất cả. `storage` không nằm
+trong `all`: macOS do `a1` cài mới được dọn một lần trước lần khởi động đầu
+(`IDROID_MAC_STORAGE: "0"` để từ chối), còn macOS đã cài sẵn thì chỉ khi bạn ghi rõ từ này:
 
 | Từ | Tắt | Bạn mất |
 | --- | --- | --- |
@@ -200,7 +202,7 @@ giờ bật nếu bạn không ghi rõ:
 | `motion` | hoạt ảnh cửa sổ, Dock và Finder; bật Reduce Motion. *Một lần* | các hoạt ảnh |
 | `widgets` | trình chủ widget | không mất thêm gì với `a1`, vì đã tắt sẵn |
 | `all` | cả ba mục trên | |
-| `storage` | **tạm khoá: khi thử nó làm macOS không đăng nhập được nữa, nên image bỏ qua từ này.** Nó xoá khoảng 45 ứng dụng, font tiếng Nhật và Hàn, dữ liệu các ngôn ngữ khác, ảnh nền không dùng và log. *Một lần, và vĩnh viễn*: chỉ cài lại mới có lại, nên `all` không bao gồm nó | các ứng dụng và ngôn ngữ đó. Tiếng Anh, tiếng Việt và tiếng Trung được giữ |
+| `storage` | xoá khoảng 45 ứng dụng, font tiếng Nhật và Hàn, dữ liệu các ngôn ngữ khác, ảnh nền không dùng và log. *Một lần, và vĩnh viễn*: chỉ cài lại mới có lại, nên `all` không bao gồm nó | các ứng dụng và ngôn ngữ đó. Tiếng Anh, tiếng Việt và tiếng Trung được giữ |
 
 ```yaml
     environment:
