@@ -11,7 +11,8 @@
 </p>
 
 <p align="center">
-  <img src="assets/oci-a1-macos.jpg" alt="macOS 27.2.1 on an Oracle Cloud A1 VM, seen through Apache Guacamole" width="77%">&nbsp;<img src="assets/oci-a1-ios.jpg" alt="iOS 27.2.1 on an Oracle Cloud A1 VM, seen through Apache Guacamole" width="20.7%">
+  <img src="assets/oci-a1-macos.jpg" alt="macOS 27.2.1 on an Oracle Cloud A1 VM, seen through Apache Guacamole" width="77%">&nbsp;<img src="assets/oci-a1-ios.jpg" alt="iOS 27.2.1 on an Oracle Cloud A1 VM, seen through Apache Guacamole" width="20.7%"><br>
+  <sub>macOS and iOS on the A1, each driven from a browser through Apache Guacamole.</sub>
 </p>
 
 ---
