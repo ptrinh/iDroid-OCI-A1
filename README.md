@@ -44,6 +44,31 @@ runs on any arm64 Linux host with kernel 5.13 or later, but only the A1 above is
 tuned for and tested on. The numbers behind the defaults are in
 [docs/oci-a1.md](docs/oci-a1.md).
 
+## 0. Get the free A1
+
+Oracle Cloud's Always Free tier includes Ampere A1 compute: at the time of writing, up to
+4 OCPUs and 24 GB of memory in all, and 200 GB of block storage. Oracle's
+[Always Free page](https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm)
+is the authority on the current limits: read it before you create anything.
+
+1. **Sign up** at [oracle.com/cloud/free](https://www.oracle.com/cloud/free/). Oracle asks for
+   a card to verify you. Choose the **home region** with care: Always Free resources exist
+   only there, and it cannot be changed later.
+2. **Create the instance**: Compute → Instances → Create, image Ubuntu 24.04 (aarch64), shape
+   *Ampere* → `VM.Standard.A1.Flex` with 4 OCPUs and 24 GB, boot volume 150 to 200 GB, your
+   SSH public key.
+3. **"Out of host capacity"** is the usual answer in busy regions. It means no free A1 is
+   available right now, not that you did something wrong: try again later, or let a script
+   keep trying.
+4. **Stay free.** On a Pay As You Go account anything over the allowance is billed, so cap
+   usage with a quota and set a budget alert first. On a free-only account Oracle may reclaim
+   instances it finds idle.
+
+[ptrinh/oracle-free-public](https://github.com/ptrinh/oracle-free-public) has scripts for
+steps 2 to 4 with the Oracle CLI: `oci/quota.sh` (a quota policy that allows only free
+resources), `oci/budget.sh` (a $1 budget with alerts) and `oci/create-a1.sh` (creates the VM
+and retries until capacity is available).
+
 ## 1. The VM
 
 | | iOS | macOS |

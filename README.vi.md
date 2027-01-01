@@ -43,6 +43,30 @@ bản gốc hỗ trợ không thuộc phạm vi của fork này: xem
 nhân 5.13 trở lên, nhưng chỉ được tinh chỉnh và thử trên máy A1 nói trên. Số đo đứng sau các
 giá trị mặc định nằm ở [docs/oci-a1.md](docs/oci-a1.md) (tiếng Anh).
 
+## 0. Lấy máy A1 miễn phí
+
+Gói Always Free của Oracle Cloud có sẵn máy Ampere A1: tại thời điểm viết là tổng cộng tối đa
+4 OCPU và 24 GB RAM, kèm 200 GB block storage. Trang
+[Always Free của Oracle](https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm)
+mới là nguồn chuẩn về hạn mức hiện hành: hãy đọc trước khi tạo bất cứ thứ gì.
+
+1. **Đăng ký** tại [oracle.com/cloud/free](https://www.oracle.com/cloud/free/). Oracle yêu cầu
+   thẻ để xác minh. Chọn **home region** cẩn thận: tài nguyên Always Free chỉ có ở đó và về
+   sau không đổi được.
+2. **Tạo máy**: Compute → Instances → Create, image Ubuntu 24.04 (aarch64), shape *Ampere* →
+   `VM.Standard.A1.Flex` với 4 OCPU và 24 GB, boot volume 150 đến 200 GB, khoá SSH công khai
+   của bạn.
+3. **"Out of host capacity"** là câu trả lời thường gặp ở các region đông. Nghĩa là lúc đó
+   không còn máy A1 miễn phí, không phải bạn làm sai: thử lại sau, hoặc để script tự thử.
+4. **Giữ cho miễn phí.** Với tài khoản Pay As You Go, phần vượt hạn mức sẽ bị tính tiền, nên
+   hãy đặt quota và cảnh báo ngân sách trước. Với tài khoản chỉ dùng miễn phí, Oracle có thể
+   thu hồi máy mà họ coi là để không.
+
+[ptrinh/oracle-free-public](https://github.com/ptrinh/oracle-free-public) có script cho bước 2
+đến 4 bằng Oracle CLI: `oci/quota.sh` (quota chỉ cho phép tài nguyên miễn phí),
+`oci/budget.sh` (ngân sách 1 USD kèm cảnh báo) và `oci/create-a1.sh` (tạo VM và tự thử lại tới
+khi có máy).
+
 ## 1. Chuẩn bị VM
 
 | | iOS | macOS |

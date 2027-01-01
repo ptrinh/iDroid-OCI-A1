@@ -40,6 +40,26 @@ Apple 的代码原样运行；一个名为 `ikernel` 的小程序充当 Apple �
 Linux 主机上运行，但只针对上述 A1 调优和测试。默认值背后的测量数据见
 [docs/oci-a1.md](docs/oci-a1.md)（英文）。
 
+## 0. 获取免费的 A1
+
+Oracle Cloud 的 Always Free 套餐包含 Ampere A1 计算资源：撰写本文时，总计最多 4 个 OCPU、
+24 GB 内存，以及 200 GB 块存储。当前额度以
+[Oracle 的 Always Free 页面](https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm)
+为准：创建任何资源之前请先阅读。
+
+1. **注册**：[oracle.com/cloud/free](https://www.oracle.com/cloud/free/)。Oracle 需要一张
+   银行卡用于验证。请慎重选择 **home region**：Always Free 资源只存在于该区域，之后无法更改。
+2. **创建实例**：Compute → Instances → Create，镜像选 Ubuntu 24.04（aarch64），机型选
+   *Ampere* → `VM.Standard.A1.Flex`，4 OCPU、24 GB，引导卷 150 到 200 GB，填入你的 SSH 公钥。
+3. **“Out of host capacity”** 在热门区域很常见。它表示此刻没有空闲的免费 A1，并不是你操作
+   有误：稍后再试，或者让脚本不断重试。
+4. **保持免费。** 在 Pay As You Go 账户上，超出额度的部分会计费，所以请先设置配额和预算
+   告警。在纯免费账户上，Oracle 可能回收它认为闲置的实例。
+
+[ptrinh/oracle-free-public](https://github.com/ptrinh/oracle-free-public) 提供了用 Oracle CLI
+完成第 2 到 4 步的脚本：`oci/quota.sh`（只允许免费资源的配额策略）、`oci/budget.sh`（1 美元
+预算及告警）和 `oci/create-a1.sh`（创建虚拟机，并重试直到有容量）。
+
 ## 1. 准备虚拟机
 
 | | iOS | macOS |
