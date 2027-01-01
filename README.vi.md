@@ -173,15 +173,17 @@ Riêng macOS:
 | `IDROID_MAC_WALLPAPER` | `#1D2545` | desktop một màu (`#RRGGBB`); để trống thì giữ ảnh nền của Apple. *Một lần* |
 | `IDROID_MAC_SCREENSAVER` | `0` | `1` giữ screen saver. Phim của nó được giải mã và vẽ bằng CPU: khoảng 1,6 nhân suốt thời gian desktop để yên |
 | `IDROID_MAC_WIDGETS` | `0` | `1` giữ widget trên desktop và Notification Centre (chín tiến trình, khoảng 0,3 GB) |
-| `IDROID_MAC_TRIM` | trống | tắt thêm, xem bên dưới |
+| `IDROID_MAC_TRIM` | `all` | những thứ tắt thêm, xem bên dưới. iOS có biến tương tự `IDROID_IOS_TRIM` (`services`, `motion`, `all`), mặc định cũng là `all` |
 | `IDROID_MAC_DISABLE_JOBS` | 30 nhãn launchd | các dịch vụ không bao giờ khởi động: iCloud, Photos, Software Update, định vị, App Intents, lập lịch chạy nền, Wi-Fi, thiết bị gần, media remote, các dịch vụ của Siri, đo lường từ xa, widget. Đặt danh sách riêng của bạn, hoặc để trống nếu không muốn tắt gì |
 | `IDROID_MAC_LAZY_JOBS` | `com.apple.chronod com.apple.systemsettingsagent` | các dịch vụ chỉ khởi động khi được gọi lần đầu, không phải lúc đăng nhập |
 | `LP_NUM_THREADS` | số CPU được cấp, tối đa 2 | số luồng của bộ dựng hình phần mềm |
 | `IDROID_LINK_PACE` | `1` | bộ tổng hợp hình chỉ vẽ những khung người xem đọc được; `0` để nó chạy tự do (nhìn chậm hơn) |
 | `IDROID_GPU` | `1` | `0` không chạy GPU host (khi đó macOS không hiện gì) |
 
-`IDROID_MAC_TRIM` nhận một hoặc nhiều từ sau, cách nhau bằng dấu cách hoặc dấu phẩy. Không từ
-nào bật sẵn, vì mỗi từ lấy đi một thứ bạn nhìn thấy được:
+`IDROID_MAC_TRIM` nhận một hoặc nhiều từ sau, cách nhau bằng dấu cách hoặc dấu phẩy. Cấu hình
+`a1` của fork này khởi đầu ở mức gọn nhất có thể nên mặc định là `all`; mỗi từ lấy đi một thứ
+bạn nhìn thấy được, và `IDROID_MAC_TRIM: ""` (để trống) giữ lại tất cả. `storage` không bao
+giờ bật nếu bạn không ghi rõ:
 
 | Từ | Tắt | Bạn mất |
 | --- | --- | --- |
@@ -195,7 +197,7 @@ nào bật sẵn, vì mỗi từ lấy đi một thứ bạn nhìn thấy đư�
     environment:
       IDROID_DEVICE: "MacBookAir10,1"
       IDROID_PROFILE: "a1"
-      IDROID_MAC_TRIM: "services motion"
+      IDROID_MAC_TRIM: "motion"            # giữ Contacts, Calendar, tra vị trí của Maps
       IDROID_MAC_PANEL: "1152x648@166"
 ```
 

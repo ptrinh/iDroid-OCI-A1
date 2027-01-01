@@ -164,15 +164,16 @@ Control Center。在 macOS 上，鼠标、滚轮和键盘都会传入，⌘ 是�
 | `IDROID_MAC_WALLPAPER` | `#1D2545` | 纯色桌面（`#RRGGBB`）；留空则保留 Apple 的壁纸。*一次* |
 | `IDROID_MAC_SCREENSAVER` | `0` | `1` 保留屏幕保护程序。它的影片由 CPU 解码和绘制：桌面闲置期间约占 1.6 个核心 |
 | `IDROID_MAC_WIDGETS` | `0` | `1` 保留桌面和通知中心的小组件（九个进程，约 0.3 GB） |
-| `IDROID_MAC_TRIM` | 空 | 进一步关闭的内容，见下文 |
+| `IDROID_MAC_TRIM` | `all` | 进一步关闭的内容，见下文。iOS 有对应的 `IDROID_IOS_TRIM`（`services`、`motion`、`all`），默认同样是 `all` |
 | `IDROID_MAC_DISABLE_JOBS` | 30 个 launchd 标签 | 永不启动的服务：iCloud、照片、软件更新、定位、App Intents、后台调度、Wi-Fi、附近设备、媒体遥控、Siri 的守护进程、遥测、小组件。可设为你自己的列表，或留空表示不禁用 |
 | `IDROID_MAC_LAZY_JOBS` | `com.apple.chronod com.apple.systemsettingsagent` | 首次被请求时才启动、而不是登录时启动的服务 |
 | `LP_NUM_THREADS` | 可用 CPU 数，最多 2 | 软件渲染器的线程数 |
 | `IDROID_LINK_PACE` | `1` | 合成器只绘制查看器读取的帧；`0` 让它自由运行（看起来更慢） |
 | `IDROID_GPU` | `1` | `0` 不启动 GPU host（此时 macOS 不显示任何画面） |
 
-`IDROID_MAC_TRIM` 接受下列一个或多个词，用空格或逗号分隔。默认都不开启，因为每一项都会
-去掉一些你看得见的东西：
+`IDROID_MAC_TRIM` 接受下列一个或多个词，用空格或逗号分隔。本 fork 的 `a1` 配置力求最精简，
+所以默认是 `all`；每一项都会去掉一些你看得见的东西，`IDROID_MAC_TRIM: ""`（留空）则全部
+保留。`storage` 只有在你明确写出时才会启用：
 
 | 词 | 关闭 | 你会失去 |
 | --- | --- | --- |
@@ -186,7 +187,7 @@ Control Center。在 macOS 上，鼠标、滚轮和键盘都会传入，⌘ 是�
     environment:
       IDROID_DEVICE: "MacBookAir10,1"
       IDROID_PROFILE: "a1"
-      IDROID_MAC_TRIM: "services motion"
+      IDROID_MAC_TRIM: "motion"            # 保留通讯录、日历和地图的位置查询
       IDROID_MAC_PANEL: "1152x648@166"
 ```
 

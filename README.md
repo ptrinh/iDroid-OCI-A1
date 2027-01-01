@@ -168,10 +168,11 @@ For iOS:
 | `IDROID_IOS_GUEST_EXTRAS` | `0` | `1` also installs upstream's extras for a phone, which a server has no use for: status-bar and sensor hooks, AirDrop, the speaker's driver |
 | `IDROID_IOS_DISPLAY` | empty: the phone's own | the screen iOS draws, `WxH@SCALE`. `780x1688@2` is the iPhone 14's layout at 2x: 2.25 times fewer pixels for the CPU to draw, and about twice the frames when swiping (4.8 to 10.9 a second). Not a default because the picture is less sharp, the status bar lost its clock and one Safari toolbar glyph came out garbled |
 | `IDROID_IOS_DISABLE_JOBS` | 8 launchd labels | services that never start: AirDrop and nearby devices, Find My, the Apple Watch registry, audio-route prediction, the advertising identifier, accessory setup. Set it to your own list, or empty for none. Never put `com.apple.biometrickitd.pearl` in it: the Home Screen then spins at 1.7 cores |
-| `IDROID_IOS_TRIM` | empty | more to turn off, see below |
+| `IDROID_IOS_TRIM` | `all` | what more is turned off, see below |
 
-`IDROID_IOS_TRIM` takes one or more of these words, separated by spaces or commas. None is on
-by default, because each takes something away that you can see:
+`IDROID_IOS_TRIM` takes one or more of these words, separated by spaces or commas. This fork's
+`a1` profile starts as small as it can, so the default is `all`; each word takes away
+something you can see, and `IDROID_IOS_TRIM: ""` (empty) keeps everything:
 
 | Word | Turns off | You lose |
 | --- | --- | --- |
@@ -187,15 +188,16 @@ For macOS:
 | `IDROID_MAC_WALLPAPER` | `#1D2545` | the desktop as one colour (`#RRGGBB`); empty keeps Apple's picture. *Once* |
 | `IDROID_MAC_SCREENSAVER` | `0` | `1` keeps the screen saver. Its film is decoded and drawn on the CPU: about 1.6 cores for as long as the desktop is left alone |
 | `IDROID_MAC_WIDGETS` | `0` | `1` keeps desktop and Notification Centre widgets (nine processes, about 0.3 GB) |
-| `IDROID_MAC_TRIM` | empty | more to turn off, see below |
+| `IDROID_MAC_TRIM` | `all` | what more is turned off, see below |
 | `IDROID_MAC_DISABLE_JOBS` | 30 launchd labels | services that never start: iCloud, Photos, Software Update, location, App Intents, background scheduling, Wi-Fi, nearby devices, media remote, Siri's daemons, telemetry, widgets. Set it to your own list, or empty for none |
 | `IDROID_MAC_LAZY_JOBS` | `com.apple.chronod com.apple.systemsettingsagent` | services started when first asked for, not at login |
 | `LP_NUM_THREADS` | the CPUs allowed, at most 2 | threads of the software renderer |
 | `IDROID_LINK_PACE` | `1` | the compositor draws only the frames a viewer reads; `0` lets it run free (slower to watch) |
 | `IDROID_GPU` | `1` | `0` starts no GPU host (macOS then shows nothing) |
 
-`IDROID_MAC_TRIM` takes one or more of these words, separated by spaces or commas. None is on
-by default, because each takes something away that you can see:
+`IDROID_MAC_TRIM` takes one or more of these words, separated by spaces or commas. The default
+is `all` here too, and `IDROID_MAC_TRIM: ""` (empty) keeps everything. `storage` is never on
+unless you name it:
 
 | Word | Turns off | You lose |
 | --- | --- | --- |
@@ -209,7 +211,7 @@ by default, because each takes something away that you can see:
     environment:
       IDROID_DEVICE: "MacBookAir10,1"
       IDROID_PROFILE: "a1"
-      IDROID_MAC_TRIM: "services motion"
+      IDROID_MAC_TRIM: "motion"            # keep Contacts, Calendar, Maps lookups
       IDROID_MAC_PANEL: "1152x648@166"
 ```
 

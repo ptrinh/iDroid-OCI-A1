@@ -101,6 +101,9 @@ if [ "$DEVICE" = "$MAC_DEVICE" ]; then
   #   storage   deletes some 45 apps, Japanese and Korean fonts, other languages' data, unused wallpapers and
   #             logs from the root. For good: only a reinstall brings them back, so "all"
   #             does not include it.
+  # This fork's a1 profile trims everything that can be put back ("all"); IDROID_MAC_TRIM=
+  # (empty) turns that off. Upstream's behaviour is the empty default.
+  [ "$PROFILE" = "a1" ] && IDROID_MAC_TRIM="${IDROID_MAC_TRIM-all}"
   MAC_TRIM=" $(echo "${IDROID_MAC_TRIM:-}" | tr ',' ' ') "
   MAC_PREFS=()
   # The screen saver is off unless IDROID_MAC_SCREENSAVER=1: see docker/mac-prefs.py.
@@ -134,6 +137,8 @@ else
   #             universal links, background activity scheduling and asset downloads.
   #   motion    Reduce Motion and Reduce Transparency (Settings > Accessibility): no zoom and
   #             parallax animations, flat colour where iOS blurs what is behind.
+  # As for macOS: the a1 profile's default is "all"; IDROID_IOS_TRIM= (empty) for none.
+  [ "$PROFILE" = "a1" ] && IDROID_IOS_TRIM="${IDROID_IOS_TRIM-all}"
   IOS_TRIM=" $(echo "${IDROID_IOS_TRIM:-}" | tr ',' ' ') "
   for t in $IOS_TRIM; do
     case "$t" in
