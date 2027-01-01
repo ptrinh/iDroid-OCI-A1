@@ -169,9 +169,21 @@ For both systems:
 
 For iOS:
 
-| Variable | Default | What it does |
+| Variable | Default with `a1` | What it does |
 | --- | --- | --- |
 | `IDROID_IOS_GUEST_EXTRAS` | `0` | `1` also installs upstream's extras for a phone, which a server has no use for: status-bar and sensor hooks, AirDrop, the speaker's driver |
+| `IDROID_IOS_DISPLAY` | empty: the phone's own | the screen iOS draws, `WxH@SCALE`. `780x1688@2` is the iPhone 14's layout at 2x: 2.25 times fewer pixels for the CPU to draw, and about twice the frames when swiping (4.8 to 10.9 a second). Not a default because the picture is less sharp, the status bar lost its clock and one Safari toolbar glyph came out garbled |
+| `IDROID_IOS_DISABLE_JOBS` | 8 launchd labels | services that never start: AirDrop and nearby devices, Find My, the Apple Watch registry, audio-route prediction, the advertising identifier, accessory setup. Set it to your own list, or empty for none. Never put `com.apple.biometrickitd.pearl` in it: the Home Screen then spins at 1.7 cores |
+| `IDROID_IOS_TRIM` | empty | more to turn off, see below |
+
+`IDROID_IOS_TRIM` takes one or more of these words, separated by spaces or commas. None is on
+by default, because each takes something away that you can see:
+
+| Word | Turns off | You lose |
+| --- | --- | --- |
+| `services` | 21 more services | location and Maps lookups, Home, Wallet, iMessage and FaceTime, iCloud, Health, Spotlight search, push notifications, App Store and Apple ID sign-in, the camera |
+| `motion` | turns Reduce Motion and Reduce Transparency on. *Once* (Settings > Accessibility turns them back) | zoom and parallax animations, the blur behind folders, the Dock and Notification Centre |
+| `all` | the two above | |
 
 For macOS:
 
@@ -296,7 +308,7 @@ more after an update (see above).
 | macOS stops early in boot | no terminal: run with `-t` or `tty: true` |
 | macOS has no menu bar after an update or a changed job list | restart the container once |
 | A core or more busy with nobody using macOS | the login window is up: sign in. Or the screen saver was turned back on |
-| Everything is slow to draw | there is no GPU: the CPU draws. Use a smaller `IDROID_MAC_PANEL`, add `motion` to `IDROID_MAC_TRIM`, keep the one-colour desktop |
+| Everything is slow to draw | there is no GPU: the CPU draws. iOS: set `IDROID_IOS_DISPLAY=780x1688@2`. macOS: Use a smaller `IDROID_MAC_PANEL`, add `motion` to `IDROID_MAC_TRIM`, keep the one-colour desktop |
 | Two pointers in Guacamole | set the connection's cursor to `remote` |
 | Guacamole is slow and the network is busy | the connection's encodings are not `tight zlib raw` |
 | Safari on iOS says it is not connected | an image from before 2027: pull the current one |

@@ -30,6 +30,39 @@ image beside it, up for hours with 83 processes, took 60 ms a second, of which t
 the largest part. The two are different installs at different ages, so read the pair as a
 rough guide, not as a like-for-like test.
 
+*iOS, what the `a1` profile leaves out.* One root (v0.15.1, online through `idroid-daemon`,
+Reduce Motion and Reduce Transparency on), restarted under each setting at `--cpus 2
+--cpu-shares 16 -m 6g`; the other containers of the host were not quiet throughout (the macOS
+one was at two cores for some runs), so read small differences as noise.
+
+| | no jobs left out | `a1` default (`IDROID_IOS_DISABLE_JOBS`, 8 labels) | with `IDROID_IOS_TRIM=services` (21 more) |
+| --- | --- | --- | --- |
+| 2.5 minutes after the first frames: processes | 164 | 130 | 102 |
+| anonymous memory then | 3.2 GB | 2.3 GB | 1.8 GB |
+| idle CPU then | 25 ms a second | 16 ms a second | 12 ms a second |
+| 5 minutes after: processes, memory, idle CPU | 117, 2.6 GB (another boot) | 84 to 86, 1.8 GB, 15 to 24 ms a second | 96, 1.8 GB (idle CPU not measured cleanly) |
+
+Each of the eight default labels was also left out alone: none changed the idle CPU. The Face
+ID daemon (`com.apple.biometrickitd.pearl`) must stay: without it launchd, SpringBoard and
+backboardd spin (1.7 cores with nobody touching the phone).
+
+*iOS, drawing.* Scripted swipes between Home Screen pages, two pulls of Notification Centre
+and opening Settings (27 s), counted as the frames the panel link read (`--log frames`). In
+every run the link read all but a few of the frames iOS drew, so iOS's picture is limited by
+drawing on the CPU, not by the link.
+
+| | frames a second |
+| --- | --- |
+| as installed | 4.2 |
+| `IDROID_LINK_PACE=1` | 5.1 (no clear gain; not set for iOS) |
+| Reduce Motion and Reduce Transparency (`IDROID_IOS_TRIM=motion`) | 6.2 to 6.9 |
+| `a1` default jobs, the phone's own 1170x2532 at 3x | 4.8 |
+| the same with `IDROID_IOS_DISPLAY=780x1688@2` | 10.9 |
+
+At 2x the status bar showed no clock and one Safari toolbar glyph was garbled, so it is a
+setting and not a default. With Reduce Transparency the Today view's edges showed stripes
+where the blur would be.
+
 *macOS.* It installs and runs there, on both bases this branch has had. A fresh install with
 this branch (v0.15.1): 14 GB downloaded at 70 to 90 MB/s, about 10 minutes of `fwprep` on 2
 CPUs, a slow first boot and first sign-in (several minutes at 2 cores while the icon and

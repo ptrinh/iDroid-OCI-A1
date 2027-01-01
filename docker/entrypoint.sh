@@ -70,6 +70,15 @@ case "$PROFILE" in
       # with no shader cache yet left it at 4.9 GB of anonymous memory with glibc's arena a
       # thread, 3.5 GB with one arena, at the same frame rate.
       : "${IDROID_GPU_MALLOC_ARENAS:=1}"
+    else
+      # iOS jobs this host has no hardware or neighbour for (fwprep reads the list and prunes
+      # again when it changes; set the variable, empty for none, to choose otherwise):
+      # AirDrop and nearby-device discovery (sharingd, rapportd), Find My, the Apple Watch
+      # registry, audio-route prediction, the advertising identifier and accessory setup.
+      # An online iPhone ran 164 processes in 3.2 GB of anonymous memory two minutes after
+      # its Home Screen with them, 130 in 2.3 GB without. (Not the Face ID daemon: without
+      # it launchd, SpringBoard and backboardd spin at 1.7 cores.)
+      export IDROID_IOS_DISABLE_JOBS="${IDROID_IOS_DISABLE_JOBS-com.apple.sharingd com.apple.rapportd com.apple.icloud.searchpartyd com.apple.findmy.findmylocated com.apple.nanoregistryd com.apple.intelligentroutingd com.apple.adid com.apple.deviceaccessd}"
     fi
     ;;
   "") ;;
@@ -116,6 +125,25 @@ if [ "$DEVICE" = "$MAC_DEVICE" ]; then
   if [ -n "$MAC_TRIM_JOBS" ]; then
     export IDROID_MAC_DISABLE_JOBS="${IDROID_MAC_DISABLE_JOBS:-}$MAC_TRIM_JOBS"
   fi
+else
+  # IDROID_IOS_TRIM: more to leave out of iOS, each off unless named (spaces or commas; "all"
+  # for every one):
+  #   services  21 jobs behind things a test phone may do without: location and Maps lookups,
+  #             Home, Wallet, iMessage and FaceTime, iCloud, Health, Spotlight search, push
+  #             notifications, the App Store account, Apple ID sign-in, the camera,
+  #             universal links, background activity scheduling and asset downloads.
+  #   motion    Reduce Motion and Reduce Transparency (Settings > Accessibility): no zoom and
+  #             parallax animations, flat colour where iOS blurs what is behind.
+  IOS_TRIM=" $(echo "${IDROID_IOS_TRIM:-}" | tr ',' ' ') "
+  for t in $IOS_TRIM; do
+    case "$t" in
+      services|motion|all) ;;
+      *) echo "[idroid] unknown IDROID_IOS_TRIM word: $t (known: services motion all)" >&2 ;;
+    esac
+  done
+  case "$IOS_TRIM" in *" services "*|*" all "*)
+    export IDROID_IOS_DISABLE_JOBS="${IDROID_IOS_DISABLE_JOBS:-} com.apple.locationd com.apple.geod com.apple.homed com.apple.passd com.apple.financed com.apple.imagent com.apple.imcore.imtransferagent com.apple.identityservicesd com.apple.cloudd com.apple.healthd com.apple.searchd com.apple.biomed com.apple.dasd com.apple.apsd com.apple.amsaccountsd com.apple.followupd com.apple.mobileassetd com.apple.cameracaptured com.apple.swcd com.apple.ctkd com.apple.akd" ;;
+  esac
 fi
 
 mkdir -p "$FW_DIR"
@@ -250,6 +278,13 @@ TREE="$(find "$FW_DIR" -maxdepth 1 -name 'DeviceTree.*' 2>/dev/null | head -n 1 
 fwprep registry -root "$ROOT_DIR" $TREE > "$STATE/fwprep-registry.log" 2>&1 \
   || echo "[idroid] WARNING: fwprep registry failed; see $STATE/fwprep-registry.log" >&2
 
+if [ "$DEVICE" != "$MAC_DEVICE" ]; then
+  case "${IOS_TRIM:-}" in *" motion "*|*" all "*)
+    fwprep locale -root "$ROOT_DIR" -reducemotion yes -reducetransparency yes >/dev/null \
+      || echo "[idroid] WARNING: fwprep locale (IDROID_IOS_TRIM=motion) failed" >&2 ;;
+  esac
+fi
+
 if [ "$REFRESH_JOBS" = "1" ]; then
   fwprep job -root "$ROOT_DIR" >/dev/null || true
 fi
@@ -330,6 +365,14 @@ if [ "$DEVICE" = "$MAC_DEVICE" ]; then
     fi
   fi
   DEVICE_ARGS+=("${GPU_ARGS[@]}")
+elif [ -n "${IDROID_IOS_DISPLAY:-}" ]; then
+  # Every iOS pixel is drawn on the CPU without a GPU: IDROID_IOS_DISPLAY=780x1688@2 is the
+  # iPhone 14's 390-point screen at 2x, 2.25 times fewer of them than at its own 3x (ikernel
+  # --phone-display). Swiping between Home Screen pages went from 4.8 to 10.9 frames a second
+  # on an A1 with it. Not a default: the status bar lost its clock and a Safari toolbar glyph
+  # came out garbled at 2x.
+  echo "[idroid] iOS display $IDROID_IOS_DISPLAY (IDROID_IOS_DISPLAY)" >&2
+  DEVICE_ARGS=(--phone-display "$IDROID_IOS_DISPLAY")
 fi
 
 if [ "$WEB_PORT" != "0" ]; then
