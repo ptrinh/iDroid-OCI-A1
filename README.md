@@ -46,28 +46,22 @@ tuned for and tested on. The numbers behind the defaults are in
 
 ## 0. Get the free A1
 
-Oracle Cloud's Always Free tier includes Ampere A1 compute: at the time of writing, up to
-4 OCPUs and 24 GB of memory in all, and 200 GB of block storage. Oracle's
-[Always Free page](https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm)
-is the authority on the current limits: read it before you create anything.
+The step-by-step guide is in
+[ptrinh/oracle-free-public: Getting the free A1 with 4 OCPUs and 24 GB](https://github.com/ptrinh/oracle-free-public/blob/main/docs/get-a1.md).
+In short:
 
-1. **Sign up** at [oracle.com/cloud/free](https://www.oracle.com/cloud/free/). Oracle asks for
-   a card to verify you. Choose the **home region** with care: Always Free resources exist
-   only there, and it cannot be changed later.
-2. **Create the instance**: Compute → Instances → Create, image Ubuntu 24.04 (aarch64), shape
-   *Ampere* → `VM.Standard.A1.Flex` with 4 OCPUs and 24 GB, boot volume 150 to 200 GB, your
-   SSH public key.
-3. **"Out of host capacity"** is the usual answer in busy regions. It means no free A1 is
-   available right now, not that you did something wrong: try again later, or let a script
-   keep trying.
-4. **Stay free.** On a Pay As You Go account anything over the allowance is billed, so cap
-   usage with a quota and set a budget alert first. On a free-only account Oracle may reclaim
-   instances it finds idle.
-
-[ptrinh/oracle-free-public](https://github.com/ptrinh/oracle-free-public) has scripts for
-steps 2 to 4 with the Oracle CLI: `oci/quota.sh` (a quota policy that allows only free
-resources), `oci/budget.sh` (a $1 budget with alerts) and `oci/create-a1.sh` (creates the VM
-and retries until capacity is available).
+1. **Sign up** at [oracle.com/cloud/free](https://www.oracle.com/cloud/free/). The **home
+   region** cannot be changed later, and Singapore has proved much harder to get a machine in
+   than a large region such as Ashburn.
+2. **Upgrade to Pay As You Go.** Oracle's Always Free page gives every account 2 OCPUs and
+   12 GB of A1; its price list makes the first 3,000 OCPU-hours and 18,000 GB-hours a month
+   free, which is 4 OCPUs and 24 GB. This fork's machines run at 4/24 on Pay As You Go
+   accounts. Read both pages yourself: they change.
+3. **Cap and watch the account before creating anything**: `oci/quota.sh` (only free
+   resources can be created) and `oci/budget.sh` (a mail at the first cent of real spend).
+4. **Let a script wait for the machine**: `oci/create-a1.sh` asks every two minutes until
+   Oracle has capacity, which takes hours or days. Image Ubuntu 24.04 (aarch64), shape
+   `VM.Standard.A1.Flex`, 4 OCPUs, 24 GB, boot volume 150 to 200 GB.
 
 ## 1. The VM
 

@@ -45,27 +45,22 @@ giá trị mặc định nằm ở [docs/oci-a1.md](docs/oci-a1.md) (tiếng Anh
 
 ## 0. Lấy máy A1 miễn phí
 
-Gói Always Free của Oracle Cloud có sẵn máy Ampere A1: tại thời điểm viết là tổng cộng tối đa
-4 OCPU và 24 GB RAM, kèm 200 GB block storage. Trang
-[Always Free của Oracle](https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm)
-mới là nguồn chuẩn về hạn mức hiện hành: hãy đọc trước khi tạo bất cứ thứ gì.
+Hướng dẫn từng bước nằm ở
+[ptrinh/oracle-free-public: Getting the free A1 with 4 OCPUs and 24 GB](https://github.com/ptrinh/oracle-free-public/blob/main/docs/get-a1.md)
+(tiếng Anh). Tóm tắt:
 
-1. **Đăng ký** tại [oracle.com/cloud/free](https://www.oracle.com/cloud/free/). Oracle yêu cầu
-   thẻ để xác minh. Chọn **home region** cẩn thận: tài nguyên Always Free chỉ có ở đó và về
-   sau không đổi được.
-2. **Tạo máy**: Compute → Instances → Create, image Ubuntu 24.04 (aarch64), shape *Ampere* →
-   `VM.Standard.A1.Flex` với 4 OCPU và 24 GB, boot volume 150 đến 200 GB, khoá SSH công khai
-   của bạn.
-3. **"Out of host capacity"** là câu trả lời thường gặp ở các region đông. Nghĩa là lúc đó
-   không còn máy A1 miễn phí, không phải bạn làm sai: thử lại sau, hoặc để script tự thử.
-4. **Giữ cho miễn phí.** Với tài khoản Pay As You Go, phần vượt hạn mức sẽ bị tính tiền, nên
-   hãy đặt quota và cảnh báo ngân sách trước. Với tài khoản chỉ dùng miễn phí, Oracle có thể
-   thu hồi máy mà họ coi là để không.
-
-[ptrinh/oracle-free-public](https://github.com/ptrinh/oracle-free-public) có script cho bước 2
-đến 4 bằng Oracle CLI: `oci/quota.sh` (quota chỉ cho phép tài nguyên miễn phí),
-`oci/budget.sh` (ngân sách 1 USD kèm cảnh báo) và `oci/create-a1.sh` (tạo VM và tự thử lại tới
-khi có máy).
+1. **Đăng ký** tại [oracle.com/cloud/free](https://www.oracle.com/cloud/free/). **Home region**
+   về sau không đổi được, và thực tế Singapore khó lấy máy hơn nhiều so với region lớn như
+   Ashburn.
+2. **Nâng lên Pay As You Go.** Trang Always Free của Oracle ghi mọi tài khoản được 2 OCPU và
+   12 GB A1; bảng giá của Oracle lại ghi 3.000 OCPU-giờ và 18.000 GB-giờ đầu mỗi tháng là miễn
+   phí, tức 4 OCPU và 24 GB. Các máy của fork này chạy 4/24 trên tài khoản Pay As You Go. Hãy
+   tự đọc cả hai trang: chúng có thay đổi.
+3. **Đặt giới hạn và cảnh báo trước khi tạo bất cứ thứ gì**: `oci/quota.sh` (chỉ tạo được tài
+   nguyên miễn phí) và `oci/budget.sh` (gửi mail ngay khi phát sinh chi phí thật).
+4. **Để script chờ máy**: `oci/create-a1.sh` hỏi lại mỗi hai phút tới khi Oracle có máy, mất
+   vài giờ tới vài ngày. Image Ubuntu 24.04 (aarch64), shape `VM.Standard.A1.Flex`, 4 OCPU,
+   24 GB, boot volume 150 đến 200 GB.
 
 ## 1. Chuẩn bị VM
 
