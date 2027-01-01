@@ -46,6 +46,16 @@ Each of the eight default labels was also left out alone: none changed the idle 
 ID daemon (`com.apple.biometrickitd.pearl`) must stay: without it launchd, SpringBoard and
 backboardd spin (1.7 cores with nobody touching the phone).
 
+*iOS, Maps' daemons.* With `IDROID_IOS_TRIM=services` as it was (`locationd` and `geod` left
+out, Maps' own daemons left in) a freshly installed iPhone was idle after its first boot
+(40 ms of CPU a second) and never after its second: 1.5 cores for the 20 minutes it was
+watched, `launchd` alone 0.9 of one, with `navd`, a MapKit service and `logd` behind it.
+Started again with five more labels left out (`com.apple.navd`, `com.apple.Maps.mapssyncd`,
+`com.apple.maps.destinationd`, `com.apple.Maps.geocorrectiond`, `com.apple.geoanalyticsd`) the
+same root took 13 ms a second two minutes after its Home Screen. The five are now part of
+`services` (26 labels). Which of the five would be enough alone has not been separated, and
+it was one root on one day (2027-01-01).
+
 *iOS, drawing.* Scripted swipes between Home Screen pages, two pulls of Notification Centre
 and opening Settings (27 s), counted as the frames the panel link read (`--log frames`). In
 every run the link read all but a few of the frames iOS drew, so iOS's picture is limited by

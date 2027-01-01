@@ -166,12 +166,16 @@ if [ "$DEVICE" = "$MAC_DEVICE" ]; then
 else
   # IDROID_IOS_TRIM: more to leave out of iOS, each off unless named (spaces or commas; "all"
   # for every one):
-  #   services  21 jobs behind things a test phone may do without: location and Maps lookups,
+  #   services  26 jobs behind things a test phone may do without: location and Maps lookups,
   #             Home, Wallet, iMessage and FaceTime, iCloud, Health, Spotlight search, push
   #             notifications, the App Store account, Apple ID sign-in, the camera,
   #             universal links, background activity scheduling and asset downloads.
   #   motion    Reduce Motion and Reduce Transparency (Settings > Accessibility): no zoom and
   #             parallax animations, flat colour where iOS blurs what is behind.
+  #             Maps' own daemons (navd and four more) go with locationd and geod: left in,
+  #             they ask launchd for the two without end from the second boot on, and an
+  #             idle iPhone took 1.5 cores (launchd 0.9) for the 20 minutes it was watched,
+  #             13 ms a second without them (docs/oci-a1.md).
   # As for macOS: the a1 profile's default is "all"; IDROID_IOS_TRIM= (empty) for none.
   [ "$PROFILE" = "a1" ] && IDROID_IOS_TRIM="${IDROID_IOS_TRIM-all}"
   IOS_TRIM=" $(echo "${IDROID_IOS_TRIM:-}" | tr ',' ' ') "
@@ -182,7 +186,7 @@ else
     esac
   done
   case "$IOS_TRIM" in *" services "*|*" all "*)
-    export IDROID_IOS_DISABLE_JOBS="${IDROID_IOS_DISABLE_JOBS:-} com.apple.locationd com.apple.geod com.apple.homed com.apple.passd com.apple.financed com.apple.imagent com.apple.imcore.imtransferagent com.apple.identityservicesd com.apple.cloudd com.apple.healthd com.apple.searchd com.apple.biomed com.apple.dasd com.apple.apsd com.apple.amsaccountsd com.apple.followupd com.apple.mobileassetd com.apple.cameracaptured com.apple.swcd com.apple.ctkd com.apple.akd" ;;
+    export IDROID_IOS_DISABLE_JOBS="${IDROID_IOS_DISABLE_JOBS:-} com.apple.locationd com.apple.geod com.apple.homed com.apple.passd com.apple.financed com.apple.imagent com.apple.imcore.imtransferagent com.apple.identityservicesd com.apple.cloudd com.apple.healthd com.apple.searchd com.apple.biomed com.apple.dasd com.apple.apsd com.apple.amsaccountsd com.apple.followupd com.apple.mobileassetd com.apple.cameracaptured com.apple.swcd com.apple.ctkd com.apple.akd com.apple.navd com.apple.Maps.mapssyncd com.apple.maps.destinationd com.apple.Maps.geocorrectiond com.apple.geoanalyticsd" ;;
   esac
 fi
 

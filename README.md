@@ -182,7 +182,7 @@ something you can see, and `IDROID_IOS_TRIM: ""` (empty) keeps everything:
 
 | Word | Turns off | You lose |
 | --- | --- | --- |
-| `services` | 21 more services | location and Maps lookups, Home, Wallet, iMessage and FaceTime, iCloud, Health, Spotlight search, push notifications, App Store and Apple ID sign-in, the camera |
+| `services` | 26 more services, Maps' own daemons among them: with location off and those left in, an idle iPhone kept 1.5 cores busy from its second boot on | location and Maps lookups, Maps navigation, Home, Wallet, iMessage and FaceTime, iCloud, Health, Spotlight search, push notifications, App Store and Apple ID sign-in, the camera |
 | `motion` | turns Reduce Motion and Reduce Transparency on. *Once* (Settings > Accessibility turns them back) | zoom and parallax animations, the blur behind folders, the Dock and Notification Centre |
 | `all` | the two above | |
 
