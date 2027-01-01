@@ -116,7 +116,8 @@ Intents (`linkd`), Photos, iCloud (`cloudd`), Software Update, location, backgro
 scheduling (`dasd`) and asset downloads are no longer left out, and System Settings' agent
 starts at login and loads each pane's extension. That is right for the Android app and costs
 this host 232 processes where the earlier base ran 141. Under `IDROID_PROFILE=a1`
-`fwprep` is told to leave those jobs out again (`IDROID_MAC_DISABLE_JOBS`) and to start the
+`fwprep` is told to leave those jobs out again (`IDROID_MAC_DISABLE_JOBS`; all but `linkd`,
+without which the Dock's Apps launcher opens its window and lists no app) and to start the
 others on demand (`IDROID_MAC_LAZY_JOBS`); set either variable, empty for none, to choose
 otherwise. The root is pruned again at the next start whenever the lists change.
 

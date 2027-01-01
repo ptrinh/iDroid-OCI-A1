@@ -175,7 +175,7 @@ Control Center。在 macOS 上，鼠标、滚轮和键盘都会传入，⌘ 是�
 | `IDROID_MAC_WIDGETS` | `0` | `1` 保留桌面和通知中心的小组件（九个进程，约 0.3 GB） |
 | `IDROID_MAC_STORAGE` | `1` | 新安装在首次启动前删去约 5 GB 的应用、字体和语言数据（即下文的 `storage`）；`0` 则完整安装 |
 | `IDROID_MAC_TRIM` | `all` | 进一步关闭的内容，见下文。iOS 有对应的 `IDROID_IOS_TRIM`（`services`、`motion`、`all`），默认同样是 `all` |
-| `IDROID_MAC_DISABLE_JOBS` | 30 个 launchd 标签 | 永不启动的服务：iCloud、照片、软件更新、定位、App Intents、后台调度、Wi-Fi、附近设备、媒体遥控、Siri 的守护进程、遥测、小组件。可设为你自己的列表，或留空表示不禁用 |
+| `IDROID_MAC_DISABLE_JOBS` | 29 个 launchd 标签 | 永不启动的服务：iCloud、照片、软件更新、定位、后台调度、Wi-Fi、附近设备、媒体遥控、Siri 的守护进程、遥测、小组件。可设为你自己的列表，或留空表示不禁用 |
 | `IDROID_MAC_LAZY_JOBS` | `com.apple.chronod com.apple.systemsettingsagent` | 首次被请求时才启动、而不是登录时启动的服务 |
 | `LP_NUM_THREADS` | 可用 CPU 数，最多 2 | 软件渲染器的线程数 |
 | `IDROID_LINK_PACE` | `1` | 合成器只绘制查看器读取的帧；`0` 让它自由运行（看起来更慢） |

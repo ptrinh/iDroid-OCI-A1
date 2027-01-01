@@ -199,7 +199,7 @@ For macOS:
 | `IDROID_MAC_WIDGETS` | `0` | `1` keeps desktop and Notification Centre widgets (nine processes, about 0.3 GB) |
 | `IDROID_MAC_STORAGE` | `1` | a new install is trimmed of about 5 GB of apps, fonts and language data before its first start (the `storage` word below); `0` installs everything |
 | `IDROID_MAC_TRIM` | `all` | what more is turned off, see below |
-| `IDROID_MAC_DISABLE_JOBS` | 30 launchd labels | services that never start: iCloud, Photos, Software Update, location, App Intents, background scheduling, Wi-Fi, nearby devices, media remote, Siri's daemons, telemetry, widgets. Set it to your own list, or empty for none |
+| `IDROID_MAC_DISABLE_JOBS` | 29 launchd labels | services that never start: iCloud, Photos, Software Update, location, background scheduling, Wi-Fi, nearby devices, media remote, Siri's daemons, telemetry, widgets. Set it to your own list, or empty for none |
 | `IDROID_MAC_LAZY_JOBS` | `com.apple.chronod com.apple.systemsettingsagent` | services started when first asked for, not at login |
 | `LP_NUM_THREADS` | the CPUs allowed, at most 2 | threads of the software renderer |
 | `IDROID_LINK_PACE` | `1` | the compositor draws only the frames a viewer reads; `0` lets it run free (slower to watch) |
