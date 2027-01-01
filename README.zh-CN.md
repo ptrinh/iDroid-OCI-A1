@@ -26,6 +26,10 @@ Docker 镜像 `ghcr.io/ptrinh/idroid-oci-a1` 就能在这台机器上启动未�
 Apple 的代码原样运行；一个名为 `ikernel` 的小程序充当 Apple 的内核，在 Linux 之上应答每一个
 系统调用。
 
+可以把它看作一台**云上的黑苹果（Hackintosh）**，只是做法很不一样：没有 OpenCore，没有打补丁的
+kext，没有 x86，也没有虚拟机。Apple 原生的 arm64 代码直接跑在容器里，而且在同一台免费虚拟机上
+[可以并行运行多台](#一台虚拟机上的多台机器)。
+
 | 系统 | 在 A1 上的状态 | 内存 | 磁盘 |
 | --- | --- | --- | --- |
 | **iOS 27.2.1**（iPhone 14） | 可进入主屏幕并能联网；无 GPU 绘制 | 6 GB | 约 40 GB |
@@ -289,6 +293,27 @@ docker compose -f docker-compose.oci-a1.yml down -v           # remove both syst
 
 日志：`docker compose -f docker-compose.oci-a1.yml logs mac`，以及卷内的
 `/data/mac/gpu-host.log`。
+
+## 一台虚拟机上的多台机器
+
+本 fork 经过调优，让一台免费的 A1 能容纳不止一台机器，供小团队或多个 agent 使用：
+
+- **每次安装都是一台独立的机器。** `fwprep` 为每个卷随机生成自己的序列号、主板序列号、硬件
+  UUID、ECID 和 MAC 地址，并在重启和更新后保持不变。请逐台全新安装：复制出来的卷等于同一台
+  机器出现两次。用 `IDROID_MAC_COMPUTER_NAME`、`IDROID_MAC_FULL_NAME` 和
+  `IDROID_MAC_PASSWORD` 为每台机器命名并设置密码。
+- **每台机器一个 service**：把 Compose 文件里的 `mac`（或 `ios`）service 复制一份，换上自己的
+  名称、卷和一对端口（8082 和 5902，依此类推），并在 Guacamole 里为每台建一个连接。
+- **能放下多少。** 一台停在桌面的 macOS 约占 3.5 GB（首次启动时最多 8 GB），一台 iPhone 约
+  2 GB，所以 24 GB 可以放下两台 Mac 和一台 iPhone 且仍有余量。新机器的首次启动请逐台进行。
+- **为缩小每台机器做了什么**：`a1` 配置的服务列表和 `all` 精简（macOS 从 230 个进程、4.5 GB
+  降到约 160 个、3.5 GB），渲染器只用一个 malloc arena，没有小组件，没有屏幕保护，纯色桌面，
+  无人观看时查看器零开销，合成器只绘制有人读取的帧。测量数据见
+  [docs/oci-a1.md](docs/oci-a1.md)。
+- **进行中，尚未测量**：在机器之间共享内存，而不只是缩小每一台：主机上的压缩 swap（针对无人
+  使用的机器）、所有容器共用一份只读系统，以及合并相同的内存页（KSM）。
+
+先到的瓶颈是 CPU 而不是内存：四个核心要绘制所有机器的每一个像素，同时使用的机器会互相拖慢。
 
 ## 工作原理
 

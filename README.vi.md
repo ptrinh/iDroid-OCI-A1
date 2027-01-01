@@ -27,6 +27,10 @@ Không có trình giả lập hay hypervisor nào. CPU của VM là arm64, giố
 của Apple chạy thẳng trên đó; một chương trình nhỏ tên `ikernel` đóng vai nhân của Apple và
 trả lời từng lời gọi hệ thống trên nền Linux.
 
+Có thể coi đây là một **Hackintosh trên đám mây**, theo kiểu khác thường: không OpenCore, không
+kext vá, không x86 và không máy ảo. Mã arm64 nguyên bản của Apple chạy trong container, và
+[nhiều máy chạy song song được](#nhiều-máy-trên-một-vm) trên cùng một VM miễn phí.
+
 | Hệ điều hành | Tình trạng trên A1 | RAM | Đĩa |
 | --- | --- | --- | --- |
 | **iOS 27.2.1** (iPhone 14) | lên tới Home Screen và có mạng; vẽ hình không cần GPU | 6 GB | khoảng 40 GB |
@@ -303,6 +307,33 @@ liệu. Hệ được cài bởi image cũ sẽ tự được cập nhật ở m
 
 Log: `docker compose -f docker-compose.oci-a1.yml logs mac`, và trong volume là
 `/data/mac/gpu-host.log`.
+
+## Nhiều máy trên một VM
+
+Fork này được tinh chỉnh để một máy A1 miễn phí chứa được nhiều hơn một máy, cho một nhóm nhỏ
+hoặc cho nhiều agent:
+
+- **Mỗi bản cài là một máy riêng.** `fwprep` cấp cho mỗi volume số serial, serial bo mạch,
+  UUID phần cứng, ECID và địa chỉ MAC riêng, sinh ngẫu nhiên và giữ nguyên qua các lần khởi
+  động lại và cập nhật. Hãy cài mới từng máy: volume sao chép là cùng một máy xuất hiện hai
+  lần. `IDROID_MAC_COMPUTER_NAME`, `IDROID_MAC_FULL_NAME` và `IDROID_MAC_PASSWORD` đặt tên và
+  khoá từng máy.
+- **Mỗi máy một service**: chép service `mac` (hoặc `ios`) trong file Compose với tên, volume
+  và cặp cổng riêng (8082 và 5902, v.v.), rồi tạo cho mỗi máy một kết nối Guacamole.
+- **Chứa được bao nhiêu.** Một macOS ở desktop giữ khoảng 3,5 GB (tới 8 GB trong lần khởi động
+  đầu tiên), một iPhone khoảng 2 GB, nên 24 GB chứa được hai Mac và một iPhone mà vẫn dư. Cho
+  các máy mới qua lần khởi động đầu từng cái một.
+- **Những gì đã làm để mỗi máy nhỏ lại**: danh sách dịch vụ và mức trim `all` của cấu hình `a1`
+  (macOS từ 230 tiến trình và 4,5 GB xuống khoảng 160 và 3,5 GB), một malloc arena cho bộ
+  dựng hình, không widget, không screen saver, desktop một màu, trang xem không tốn gì khi
+  không ai nhìn, và bộ tổng hợp hình chỉ vẽ những khung có người đọc. Số đo nằm ở
+  [docs/oci-a1.md](docs/oci-a1.md).
+- **Đang làm, chưa có số đo**: chia sẻ bộ nhớ giữa các máy thay vì chỉ thu nhỏ từng máy: swap
+  nén trên máy chủ cho các máy không ai dùng, một bản hệ thống chỉ đọc dùng chung cho mọi
+  container, và gộp các trang giống nhau (KSM).
+
+Giới hạn tới trước là CPU chứ không phải RAM: bốn nhân phải vẽ mọi điểm ảnh của mọi máy, nên
+các máy được dùng cùng lúc sẽ làm chậm lẫn nhau.
 
 ## Cách hoạt động
 

@@ -27,6 +27,10 @@ There is no emulator and no hypervisor in it. The VM's CPU is arm64, as Apple's 
 Apple's code runs on it as it is; a small program, `ikernel`, stands in for Apple's kernel
 and answers each system call on top of Linux.
 
+Think of it as a **Hackintosh in the cloud**, of an unusual kind: no OpenCore, no patched
+kexts, no x86 and no virtual machine. Apple's own arm64 code runs in a container, and
+[several of them can run side by side](#several-machines-on-one-vm) on the one free VM.
+
 | System | State on the A1 | Memory | Disk |
 | --- | --- | --- | --- |
 | **iOS 27.2.1** (iPhone 14) | reaches the Home Screen and is online; drawn without a GPU | 6 GB | about 40 GB |
@@ -317,6 +321,34 @@ more after an update (see above).
 
 Logs: `docker compose -f docker-compose.oci-a1.yml logs mac`, and inside the volume
 `/data/mac/gpu-host.log`.
+
+## Several machines on one VM
+
+The fork is tuned so that one free A1 can hold more than one machine, for a small team or for
+several agents:
+
+- **Each install is its own machine.** `fwprep` gives every volume a serial number, board
+  serial, hardware UUID, ECID and MAC addresses of its own, drawn at random and kept across
+  restarts and updates. Install each machine afresh: a copied volume is the same machine
+  twice. `IDROID_MAC_COMPUTER_NAME`, `IDROID_MAC_FULL_NAME` and `IDROID_MAC_PASSWORD` name
+  and lock each one.
+- **One service per machine**: copy the `mac` (or `ios`) service in the Compose file with a
+  name, a volume and a pair of ports of its own (8082 and 5902, and so on), and make one
+  Guacamole connection for each.
+- **What fits.** A macOS at the desktop holds about 3.5 GB (up to 8 GB during its very first
+  boot), an iPhone about 2 GB, so 24 GB takes two Macs and an iPhone with room to spare.
+  Bring new machines through their first boot one at a time.
+- **What was done to make them small**: the `a1` profile's job lists and `all` trim (230
+  processes and 4.5 GB down to about 160 and 3.5 GB for macOS), one malloc arena for the
+  renderer, no widgets, no screen saver, a one-colour desktop, a viewer that costs nothing
+  while nobody looks, and a compositor that draws only the frames somebody reads. The
+  measurements are in [docs/oci-a1.md](docs/oci-a1.md).
+- **In progress, not yet measured**: sharing memory between machines instead of merely
+  shrinking each one: compressed swap on the host for machines nobody is using, one read-only
+  copy of the system for all containers, and merging identical pages (KSM).
+
+The CPU is the limit before the memory is: four cores draw every pixel of every machine, so
+machines in use at the same moment slow one another down.
 
 ## How it works
 
