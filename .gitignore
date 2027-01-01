@@ -2,6 +2,9 @@
 /build/
 __pycache__/
 .DS_Store
+docker/gpu-bundle-mac/
+docker/guest-mac/
+docker/guest-ios/
 /.gradle/
 /.idea/
 /local.properties

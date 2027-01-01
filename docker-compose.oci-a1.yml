@@ -1,0 +1,58 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# iDroid on an Oracle Cloud Ampere A1 VM (arm64 Neoverse-N1, 4 cores, 24 GB, no KVM, no GPU),
+# beside whatever else the VM runs. docs/oci-a1.md has the measurements behind
+# these numbers.
+#
+#   docker compose -f docker-compose.oci-a1.yml up -d ios        # iPhone (iOS)
+#   docker compose -f docker-compose.oci-a1.yml up -d mac        # macOS (experimental, ~65 GB disk)
+#
+# The viewer listens on the VM's loopback only (it has no authentication): reach it through
+# an SSH tunnel (ssh -L 8080:127.0.0.1:8080 vm) or a private network such as Tailscale.
+
+x-idroid: &idroid
+  image: ghcr.io/ptrinh/idroid-oci-a1:latest
+  platform: linux/arm64
+  init: true
+  tty: true              # macOS stalls early in boot without a TTY
+  restart: "no"
+  security_opt:
+    - seccomp=unconfined
+  # Half of the VM's cores, and at a low share: a boot, an install and CPU rendering take
+  # every core they are given, and the other services on the VM come first.
+  cpus: 2
+  cpu_shares: 16
+  stop_grace_period: 30s
+  environment: &env
+    IDROID_PROFILE: "a1"
+    # VNC password (its first 8 characters count); empty for none. The port is on loopback.
+    IDROID_VNC_PASSWORD: "${IDROID_VNC_PASSWORD:-}"
+
+services:
+  ios:
+    <<: *idroid
+    mem_limit: 6g
+    ports:
+      - "127.0.0.1:8080:8080"
+      - "127.0.0.1:5900:5900"  # VNC (Guacamole)
+    environment:
+      <<: *env
+      IDROID_DEVICE: "iPhone14,7"
+    volumes:
+      - idroid-data:/data
+
+  mac:
+    <<: *idroid
+    mem_limit: 9g
+    ports:
+      - "127.0.0.1:8081:8080"
+      - "127.0.0.1:5901:5900"  # VNC (Guacamole)
+    environment:
+      <<: *env
+      IDROID_DEVICE: "MacBookAir10,1"
+    volumes:
+      - idroid-mac-data:/data
+
+volumes:
+  idroid-data:
+  idroid-mac-data:

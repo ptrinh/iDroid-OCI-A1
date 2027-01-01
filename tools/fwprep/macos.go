@@ -993,6 +993,45 @@ var macDisabledAgents = map[string]bool{
 	"com.apple.accessibility.axassetsd":                      true,
 }
 
+// macExtraDisabledJobs is the set of launchd labels named in IDROID_MAC_DISABLE_JOBS (separated
+// by spaces or commas): jobs a host with little to spare leaves out on top of the lists above,
+// agents and daemons alike. The lists above keep what the Android app's macOS needs for its
+// features (widgets, App Intents, Photos, Software Update, location); each is right for a
+// phone and costs a headless Linux host processes it never shows. The job step rebuilds the
+// launchd cache and plist directories from their .orig copies every time, so a label taken
+// off the variable is back at the next start.
+var macExtraDisabledJobs = macJobsNamedIn("IDROID_MAC_DISABLE_JOBS")
+
+// macLazyJobs is the set named in IDROID_MAC_LAZY_JOBS: jobs of the core lists that are to
+// start like any other, when something first asks for them, not at boot or login (their
+// RunAtLoad, KeepAlive and launch events go, as for every job the core lists do not name).
+var macLazyJobs = macJobsNamedIn("IDROID_MAC_LAZY_JOBS")
+
+func macJobsNamedIn(variable string) map[string]bool {
+	out := map[string]bool{}
+	for _, label := range strings.FieldsFunc(os.Getenv(variable), func(r rune) bool {
+		return r == ',' || r == ' ' || r == '\t' || r == '\n'
+	}) {
+		// The activation daemon's definition is kept verbatim, whatever is asked.
+		if label != "com.apple.mobileactivationd" {
+			out[label] = true
+		}
+	}
+	return out
+}
+
+func macJobCore(core map[string]bool, label string) bool {
+	return core[label] && !macLazyJobs[label]
+}
+
+func macAgentDisabled(label string) bool {
+	return macDisabledAgents[label] || macExtraDisabledJobs[label]
+}
+
+func macDaemonDisabled(label string) bool {
+	return macDisabledDaemons[label] || macExtraDisabledJobs[label]
+}
+
 func macJobProgram(job map[string]any) string {
 	if p, ok := job["Program"].(string); ok && p != "" {
 		return p
@@ -1013,10 +1052,28 @@ func hasMacAppCryptex(root string) bool {
 }
 
 func macLaunchdPruneStamp(root string) string {
+	stamp := strings.TrimSuffix(macLaunchdPruneVersion, "\n")
 	if hasMacAppCryptex(root) {
-		return strings.TrimSuffix(macLaunchdPruneVersion, "\n") + "+app\n"
+		stamp += "+app"
 	}
-	return macLaunchdPruneVersion
+	// The jobs the environment leaves out or makes lazy are part of what was pruned: a root
+	// pruned with another choice is pruned again.
+	if len(macExtraDisabledJobs) > 0 {
+		stamp += "+without:" + strings.Join(sortedLabels(macExtraDisabledJobs), ",")
+	}
+	if len(macLazyJobs) > 0 {
+		stamp += "+lazy:" + strings.Join(sortedLabels(macLazyJobs), ",")
+	}
+	return stamp + "\n"
+}
+
+func sortedLabels(set map[string]bool) []string {
+	out := make([]string, 0, len(set))
+	for label := range set {
+		out = append(out, label)
+	}
+	sort.Strings(out)
+	return out
 }
 
 // enableMacMenuBarHost enables the macOS 27 MenuBarAgent.  Its LaunchAgent carries a
@@ -1688,11 +1745,11 @@ func pruneMacLaunchd(root string) error {
 			}
 			prog := macJobProgram(job)
 			if isAgent {
-				if macDisabledAgents[label] || macDisabledAgents[baseLabel] {
+				if macAgentDisabled(label) || macAgentDisabled(baseLabel) {
 					delete(lds, key)
 					continue
 				}
-			} else if macDisabledDaemons[label] {
+			} else if macDaemonDisabled(label) {
 				delete(lds, key)
 				continue
 			}
@@ -1711,7 +1768,7 @@ func pruneMacLaunchd(root string) error {
 				env["CA_DISABLE_SCL_CURSOR"] = "1"
 			}
 			if isAgent {
-				if macCoreAgents[label] || macCoreAgents[baseLabel] {
+				if macJobCore(macCoreAgents, label) || macJobCore(macCoreAgents, baseLabel) {
 					continue
 				}
 				delete(job, "RunAtLoad")
@@ -1721,7 +1778,7 @@ func pruneMacLaunchd(root string) error {
 				delete(job, "StartCalendarInterval")
 				continue
 			}
-			if macCoreDaemons[label] {
+			if macJobCore(macCoreDaemons, label) {
 				if label == "com.apple.syslogd" {
 					le, _ := job["LaunchEvents"].(map[string]any)
 					if le == nil {
@@ -1860,7 +1917,7 @@ func pruneMacLaunchDir(root, relDir string, core map[string]bool, reabsorbDisabl
 			continue
 		}
 		baseLabel := strings.TrimSuffix(e.Name(), ".plist")
-		if macDisabledDaemons[baseLabel] || macDisabledAgents[baseLabel] {
+		if macDaemonDisabled(baseLabel) || macAgentDisabled(baseLabel) {
 			continue
 		}
 		var job map[string]any
@@ -1868,7 +1925,7 @@ func pruneMacLaunchDir(root, relDir string, core map[string]bool, reabsorbDisabl
 			continue
 		}
 		label, _ := job["Label"].(string)
-		if macDisabledDaemons[label] || macDisabledAgents[label] {
+		if macDaemonDisabled(label) || macAgentDisabled(label) {
 			continue
 		}
 		if prog := macJobProgram(job); prog != "" {
@@ -1878,7 +1935,7 @@ func pruneMacLaunchDir(root, relDir string, core map[string]bool, reabsorbDisabl
 		}
 		dstPath := filepath.Join(dir, e.Name())
 		// Never suppress XProtect security scan definitions in the Library/Apple overlay.
-		if core[label] || core[baseLabel] ||
+		if macJobCore(core, label) || macJobCore(core, baseLabel) ||
 			strings.HasPrefix(label, "com.apple.XProtect") ||
 			strings.HasPrefix(baseLabel, "com.apple.XProtect") ||
 			strings.HasPrefix(label, "com.apple.Xprotect") ||
@@ -2949,6 +3006,76 @@ func applyMacDefaultWallpaper(root string) error {
 	return writeFileAtomicMode(stampPath, []byte(macWallpaperDefaultVersion), 0o644)
 }
 
+const (
+	macReduceTransparencyStamp   = "System/Library/Caches/idroid/reduce-transparency.version"
+	macReduceTransparencyVersion = "1\n"
+)
+
+// applyMacReduceTransparency turns Reduce Transparency on for darwin once per root, in a
+// root whose preference files already exist as well (writePlistIfMissing keeps those as
+// they are, so a root that macOS had started once never got the setting). WindowServer's
+// blurs behind the menu bar, the Dock, sidebars and menus cost it many render passes through
+// metal2vulkan: on a Linux host with Mesa llvmpipe (1280x720) dragging Safari's window went
+// from 2.1 to 4.8-5.8 frames a second with it on, soon after boot (about 11 once the desktop
+// had settled), and the GPU's time per second for WindowServer's frames fell from about 1.2 s
+// at 300 render passes to a fraction of that. The version stamp keeps a later choice in
+// System Settings: it is never put back.
+func applyMacReduceTransparency(root string) error {
+	stampPath := filepath.Join(root, macReduceTransparencyStamp)
+	if b, err := os.ReadFile(stampPath); err == nil && string(b) == macReduceTransparencyVersion {
+		return nil
+	}
+	home := filepath.Join(root, "Users", macDefaultUser)
+	if info, err := os.Stat(home); err != nil || !info.IsDir() {
+		if err != nil && !os.IsNotExist(err) {
+			return err
+		}
+		return nil
+	}
+	prefsDir := filepath.Join(home, "Library/Preferences")
+	if err := os.MkdirAll(prefsDir, 0o755); err != nil {
+		return err
+	}
+	for _, w := range []struct {
+		file, key string
+		value     any
+	}{
+		{"com.apple.universalaccess.plist", "reduceTransparency", true},
+		{"com.apple.Accessibility.plist", "EnhancedBackgroundContrastEnabled", 1},
+	} {
+		path := filepath.Join(prefsDir, w.file)
+		doc := map[string]any{}
+		raw, err := os.ReadFile(path)
+		if err == nil {
+			if _, err := plist.Unmarshal(raw, &doc); err != nil {
+				return fmt.Errorf("%s: %w", path, err)
+			}
+			if doc == nil {
+				doc = map[string]any{}
+			}
+		} else if !os.IsNotExist(err) {
+			return err
+		}
+		doc[w.key] = w.value
+		if err := writePlist(path, doc); err != nil {
+			return err
+		}
+		_ = os.Chmod(path, 0o600)
+	}
+	if err := os.MkdirAll(filepath.Dir(stampPath), 0o755); err != nil {
+		return err
+	}
+	return writeFileAtomicMode(stampPath, []byte(macReduceTransparencyVersion), 0o644)
+}
+
+// refreshMacReduceTransparency is the job's step: a macOS root only.
+func refreshMacReduceTransparency(root string) error {
+	if !isMac(root) {
+		return nil
+	}
+	return applyMacReduceTransparency(root)
+}
+
 // refreshMacDefaultWallpaper upgrades an existing macOS root's default Aerial wallpaper
 // to the static Sonoma Horizon picture once while preserving any user-chosen wallpaper.
 func refreshMacDefaultWallpaper(root string) error {
@@ -3656,6 +3783,9 @@ func prepareMacOSData(root string) error {
 	if err := applyMacDefaultWallpaper(root); err != nil {
 		return err
 	}
+	if err := applyMacReduceTransparency(root); err != nil {
+		return err
+	}
 
 	if err := preferMacLoginJPEG(root); err != nil {
 		return err
@@ -3753,6 +3883,9 @@ func repairMacOSData(root string) error {
 		return err
 	}
 	if err := applyMacDefaultWallpaper(root); err != nil {
+		return err
+	}
+	if err := applyMacReduceTransparency(root); err != nil {
 		return err
 	}
 	for _, p := range []string{

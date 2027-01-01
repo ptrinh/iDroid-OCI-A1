@@ -2875,6 +2875,8 @@ void retire_front() {
 // Whether the last swap went to the screen as the GPU's own picture (the host's display link),
 // so the panel link has nothing to read of it.
 std::atomic<bool> g_front_on_host{false};
+// Whether present() told the panel link of a picture since show_swaps last looked (g_link_pace).
+std::atomic<bool> g_link_given{false};
 // Whether the host's layer may be over the panel link's pictures: until this process has hidden
 // it, it may show the last picture of a compositor that ended.
 std::atomic<bool> g_host_layer_up{true};
@@ -3364,7 +3366,10 @@ bool present(uint32_t swap_id, uint32_t surface_id, Swap* swap = nullptr, bool c
     hostlink::changed(true);
     g_link_took_over.store(true);
   }
-  if (!on_host) hostlink::changed();
+  if (!on_host) {
+    hostlink::changed();
+    g_link_given.store(true, std::memory_order_release);
+  }
   // The host's screen tells of its swaps itself (carry_frame_info); of any other nothing does,
   // nor of those an older host shows.
   if (!on_host || frame_info_untold()) frame_info_tell(swap_id, 0, 0);
@@ -3490,6 +3495,20 @@ std::condition_variable g_swaps_changed;
 std::deque<Swap> g_swaps;
 int g_swaps_pid = 0;  // the process whose thread shows them
 std::atomic<bool> g_display_hidden{false};  // Android app explicitly reported no visible surface
+// IDROID_LINK_PACE=1 (the Docker image's entrypoint, for macOS): the compositor is held to the
+// pictures the panel link's client reads. Where the GPU's host has no display (a Linux host,
+// gpu/host/host_linux.hpp) every picture goes by the link: the client's thread waits for the
+// GPU to finish the frame, has it written to the surface's pages and sends them, which takes
+// about as long as the frame took to draw on a software GPU. A swap that is shown the moment
+// it is given never holds the compositor, so WindowServer drew some 20 frames a second into
+// llvmpipe while a window was dragged and the link's client got to read 2 or 3 of them, each
+// one late behind the frames queued after it. Held, it draws a frame for each one read.
+const bool g_link_pace = [] {
+  const char* env = getenv("IDROID_LINK_PACE");
+  return env && *env && strcmp(env, "0") != 0;
+}();
+// How long a swap shown by the link waits for the link's client to read it.
+constexpr int kLinkReadWaitMs = 250;
 uint64_t g_swap_enqueued = 0;
 uint64_t g_swap_taken = 0;  // the last one show_swaps took from the queue
 uint64_t g_swap_done = 0;
@@ -3624,6 +3643,7 @@ void* show_swaps(void*) {
     }
     const bool trace_frames = log_on(Log::kFrames);
     const uint64_t taken_ms = trace_frames ? frames_now_ms() : 0;
+    const uint32_t link_mark = g_link_pace ? hostlink::read_mark() : 0;
     const bool composed = Composer::composes(swap);
     bool copied = false;
     bool hidden = false;
@@ -3691,6 +3711,10 @@ void* show_swaps(void*) {
       for (const SwapEvent& e : shown) gpu::event_signal(e.name, e.value);
       shown.clear();
     }
+    // The swap before's surfaces are free by now, so the compositor's next frame is on the GPU
+    // while the link's client reads this one.
+    if (g_link_pace && g_link_given.exchange(false, std::memory_order_acq_rel))
+      hostlink::wait_read(link_mark, kLinkReadWaitMs);
     mark_done(swap.seq);
     settle = true;
   }
@@ -3808,6 +3832,7 @@ void swap_end(Swap swap) {
   swap.seq = seq;
   const bool wait_hidden = !swap.blank && g_display_hidden.load(std::memory_order_acquire);
   const bool wait_shown = !swap.blank && !is_eventless_swap(swap) && g_front_on_host.load();
+  const bool wait_link = g_link_pace && !swap.blank && !g_front_on_host.load() && hostlink::has_reader();
   g_swaps.push_back(std::move(swap));
   hold.unlock();
   g_swaps_changed.notify_all();
@@ -3827,6 +3852,11 @@ void swap_end(Swap swap) {
     hold.lock();
     g_swaps_changed.wait_for(hold, std::chrono::milliseconds(kSwapWaitMs),
                              [&] { return swaps_pending(seq) <= kSwapsPending; });
+  } else if (wait_link) {
+    // By the link (g_link_pace): until the swap before is read, so that this one is the only
+    // frame ahead of the link's client.
+    hold.lock();
+    g_swaps_changed.wait_for(hold, std::chrono::milliseconds(kSwapWaitMs), [&] { return swaps_pending(seq) <= 1; });
   }
 }
 

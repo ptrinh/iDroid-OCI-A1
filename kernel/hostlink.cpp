@@ -147,6 +147,11 @@ struct SharedPanel {
   enum : uint32_t { kCopied = 1, kHostShown = 2 };
   std::atomic<uint32_t> pending{0};
   std::atomic<uint32_t> gen{0};
+  // The link's clients (the threads that send them pictures), and the reads of the picture
+  // they have begun and ended: what wait_read() watches from the compositor's process.
+  std::atomic<uint32_t> readers{0};
+  std::atomic<uint32_t> read_begun{0};
+  std::atomic<uint32_t> read_done{0};
 
   void notify() {
     gen.fetch_add(1, std::memory_order_release);
@@ -441,11 +446,14 @@ uint64_t now_us() {
 uint64_t now_ms() { return now_us() / 1000ULL; }
 
 // Reads the picture into `out` as RGBA. Returns a hash of it, or 0 if there is none.
-uint64_t scan(std::vector<uint8_t>* out, uint32_t* width, uint32_t* height) {
+uint64_t scan(std::vector<uint8_t>* out, uint32_t* width, uint32_t* height, uint64_t* lock_us = nullptr) {
   auto lock = g_scanout_lock.load();
   auto unlock = g_scanout_unlock.load();
   Picture p;
-  if (!lock || !unlock || !lock(&p)) return 0;
+  const uint64_t lock_from = lock_us ? now_us() : 0;
+  const bool locked = lock && unlock && lock(&p);
+  if (lock_us) *lock_us = now_us() - lock_from;
+  if (!locked) return 0;
   out->resize(static_cast<size_t>(p.width) * p.height * 4);
   uint8_t* d = out->data();
   constexpr uint64_t kPrime = 0x100000001b3ull;
@@ -621,6 +629,14 @@ void* serve_client(void* arg) {
   std::vector<uint8_t> out;
   uint64_t sent_hash = 0;
   ScanPacer pacer;
+  struct Reader {
+    Reader() { g_shared_panel->readers.fetch_add(1, std::memory_order_release); }
+    ~Reader() {
+      g_shared_panel->readers.fetch_sub(1, std::memory_order_release);
+      g_shared_panel->read_done.fetch_add(1, std::memory_order_release);
+      shm::futex_wake_all(&g_shared_panel->read_done);
+    }
+  } reader_count;
   int sent_power = -1;
   uint32_t sent_brightness = 0;
   auto changed_led = [&]() {
@@ -782,14 +798,49 @@ void* serve_client(void* arg) {
     }
     pacer.note_scan(now_us(), scan_cap_fps);
     uint32_t w = 0, h = 0;
-    uint64_t hash = scan(&out, &w, &h);
-    if (!hash || hash == sent_hash) continue;  // nothing to show, or the same picture again
-    sent_hash = hash;
-    hdr[0] = kFrameMagic;
-    hdr[1] = w;
-    hdr[2] = h;
-    hdr[3] = seen;
-    if (!write_all(fd, hdr, sizeof hdr) || !write_all(fd, out.data(), out.size())) break;
+    // --log frames: once a second while the picture changes, how many of the changes this client
+    // read, how many pictures went to it, and where the time went: making the surface current
+    // for the CPU (the GPU host's download), converting it, and writing it to the client.
+    const bool note = log_on(Log::kFrames);
+    static thread_local uint64_t n_since = 0, n_scans = 0, n_sent = 0, n_same = 0, n_lock = 0, n_copy = 0,
+                                 n_write = 0, n_lock_max = 0, n_changes = 0;
+    const uint64_t t0 = note ? now_us() : 0;
+    uint64_t lock_us = 0;
+    g_shared_panel->read_begun.fetch_add(1, std::memory_order_release);
+    uint64_t hash = scan(&out, &w, &h, note ? &lock_us : nullptr);
+    const uint64_t t1 = note ? now_us() : 0;
+    const bool send = hash && hash != sent_hash;
+    bool ok = true;
+    if (send) {
+      sent_hash = hash;
+      hdr[0] = kFrameMagic;
+      hdr[1] = w;
+      hdr[2] = h;
+      hdr[3] = seen;
+      ok = write_all(fd, hdr, sizeof hdr) && write_all(fd, out.data(), out.size());
+    }
+    g_shared_panel->read_done.fetch_add(1, std::memory_order_release);
+    shm::futex_wake_all(&g_shared_panel->read_done);
+    if (note) {
+      const uint64_t t2 = now_us();
+      if (!n_since) n_since = t0, n_changes = seen;
+      ++n_scans;
+      n_sent += send, n_same += hash && !send;
+      n_lock += lock_us, n_copy += t1 - t0 - lock_us, n_write += t2 - t1;
+      if (lock_us > n_lock_max) n_lock_max = lock_us;
+      if (t2 - n_since >= 1000000) {
+        logf("frames: panel: %llu reads of %u changes in %llu ms, %llu sent, %llu the same; "
+             "locking %llu ms (longest %llu), converting %llu ms, writing %llu ms",
+             (unsigned long long)n_scans, seen - static_cast<uint32_t>(n_changes),
+             (unsigned long long)((t2 - n_since) / 1000), (unsigned long long)n_sent,
+             (unsigned long long)n_same, (unsigned long long)(n_lock / 1000),
+             (unsigned long long)(n_lock_max / 1000), (unsigned long long)(n_copy / 1000),
+             (unsigned long long)(n_write / 1000));
+        n_since = t2, n_changes = seen;
+        n_scans = n_sent = n_same = n_lock = n_copy = n_write = n_lock_max = 0;
+      }
+    }
+    if (!ok) break;
   }
   shutdown(fd, SHUT_RDWR);
   pthread_join(reader, nullptr);
@@ -2322,6 +2373,26 @@ void set_scanout(bool (*lock)(Picture*), void (*unlock)()) {
 void share_scanout(bool (*lock)(Picture*), void (*unlock)()) {
   g_split_scanout = true;
   set_scanout(lock, unlock);
+}
+
+bool has_reader() { return g_shared_panel && g_shared_panel->readers.load(std::memory_order_acquire) != 0; }
+
+uint32_t read_mark() { return g_shared_panel ? g_shared_panel->read_begun.load(std::memory_order_acquire) : 0; }
+
+bool wait_read(uint32_t mark, int ms) {
+  SharedPanel* p = g_shared_panel;
+  if (!p || !p->readers.load(std::memory_order_acquire)) return true;
+  // A read begun before the mark took the picture before: the one to wait for is the next to
+  // begin, so one more read has to end than had begun then.
+  const uint64_t until = now_us() + static_cast<uint64_t>(ms) * 1000ULL;
+  for (;;) {
+    const uint32_t done = p->read_done.load(std::memory_order_acquire);
+    if (static_cast<int32_t>(done - mark) > 0) return true;
+    if (!p->readers.load(std::memory_order_acquire)) return true;
+    const uint64_t now = now_us();
+    if (now >= until) return false;
+    shm::wait(&p->read_done, done, static_cast<int64_t>(until - now) * 1000);
+  }
 }
 
 void changed(bool shown_by_host) {

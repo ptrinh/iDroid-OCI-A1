@@ -2,266 +2,349 @@
   <img src="assets/idroid-logo.svg" alt="iDroid" width="96" height="96">
 </p>
 
-<h1 align="center">iDroid</h1>
+<h1 align="center">iDroid-OCI-A1</h1>
 
 <p align="center">
-  Run unmodified iOS natively on Android, inside an ordinary app.<br>
-  Or iPadOS, macOS, watchOS, tvOS.<br>
-  No flashing. No root. No CPU emulation.
-</p>
-
-<p align="center">
-  <a href="https://idroid.run/">Website</a> ·
-  <a href="https://github.com/tiann/iDroid/releases/latest">Download APK</a> ·
-  <a href="https://youtube.com/shorts/Af5EwiU-crM">Demo Video</a> ·
-  <a href="KNOWN-ISSUES.md">Known Issues</a> ·
-  <a href="https://github.com/tiann/iDroid/discussions">Discussions</a>
+  iOS and macOS on Oracle Cloud's Always Free Ampere A1 VM, in Docker, in your browser.<br>
+  No KVM. No GPU. No CPU emulation.
 </p>
 
 ---
 
-iDroid runs an unmodified iOS system on Android — up to the Home Screen and apps — natively
-on your phone's arm64 CPU, inside an ordinary app, without root or flashing. There is no CPU
-emulation and no hypervisor: a small program, `ikernel`, stands in for Apple's XNU kernel.
-Apple's other systems are built on the same kernel, so iDroid runs them too: see
-[Supported systems](#supported-systems).
+This is [tiann/iDroid](https://github.com/tiann/iDroid) made to run on one machine: Oracle
+Cloud's Always Free `VM.Standard.A1.Flex` with 4 OCPUs (Ampere Neoverse-N1) and 24 GB of
+memory. One Docker image, `ghcr.io/ptrinh/idroid-oci-a1`, boots an unmodified iOS 27.2.1
+(iPhone 14) or macOS 27.2.1 (MacBook Air M1) there, and you use it from a browser or a remote
+desktop client.
 
-> **Work in progress.** Expect rough edges and missing features. iDroid contains no Apple
-> software: the app downloads the firmware directly from Apple's servers onto your device.
+There is no emulator and no hypervisor in it. The VM's CPU is arm64, as Apple's are, so
+Apple's code runs on it as it is; a small program, `ikernel`, stands in for Apple's kernel
+and answers each system call on top of Linux.
 
-## Demo
+| System | State on the A1 | Memory | Disk |
+| --- | --- | --- | --- |
+| **iOS 27.2.1** (iPhone 14) | reaches the Home Screen and is online; drawn without a GPU | 6 GB | about 40 GB |
+| **macOS 27.2.1** (MacBook Air M1) | experimental: signs in to the desktop, Terminal opens and takes typing; every pixel is drawn on the CPU, so it is slow to watch | 9 GB | about 65 GB |
 
-<p align="center">
-  <a href="https://youtube.com/shorts/Af5EwiU-crM">
-    <img src="https://img.youtube.com/vi/Af5EwiU-crM/maxresdefault.jpg" alt="iOS 27.2 running on Android in an ordinary app" width="600">
-  </a>
-</p>
+> **Work in progress.** Expect rough edges, and services and apps that do not run. The image
+> contains no Apple software: it downloads the firmware from Apple's servers onto your VM.
 
-<p align="center">
-  <a href="https://youtube.com/shorts/Af5EwiU-crM">Watch on YouTube Shorts: iOS 27.2 running on Android in an ordinary app</a>
-  · Interactive preview at <a href="https://idroid.run/">idroid.run</a>
-</p>
+**Other hardware.** Phones, tablets, other arm64 boards, and the other systems upstream runs
+are not this fork's subject: see [tiann/iDroid](https://github.com/tiann/iDroid) and its
+[known issues](https://github.com/tiann/iDroid/blob/main/KNOWN-ISSUES.md). The image itself
+runs on any arm64 Linux host with kernel 5.13 or later, but only the A1 above is what it is
+tuned for and tested on. The numbers behind the defaults are in
+[docs/oci-a1.md](docs/oci-a1.md).
 
-## Supported systems
+## 1. The VM
 
-| System | Device | Status | Download | Free storage |
-| --- | --- | --- | --- | --- |
-| **iOS 27.2.1** | iPhone 14 | Default, the most complete | 11 GB | 50 GB |
-| **iPadOS 27.2.1** | iPad mini (6th generation) | Supported | 10.5 GB | 50 GB |
-| **macOS 27.2.1** | MacBook Air (M1) | Experimental | 14 GB | 65 GB |
-| **watchOS 27.2** | Apple Watch Series 9 | Experimental | 5 GB | 24 GB |
-| **tvOS 27.3** ([guide](docs/tvos.md)) | Apple TV 4K | Experimental | 5 GB | 26 GB |
-| **HomeView Software 27.3** ([guide](docs/homeview.md)) | Apple HomeView | Experimental | 7.4 GB | 29 GB |
-| **visionOS 27.2.1** ([guide](docs/visionos.md)) | Apple Vision Pro | Experimental, single display | 12.3 GB | 45 GB |
+| | iOS | macOS |
+| --- | --- | --- |
+| Memory for the container | 6 GB | 9 GB |
+| Free disk | about 40 GB | about 65 GB |
+| Downloaded from Apple at the first start | about 11 GB | about 14 GB |
+| First start, on 2 cores | about 20 minutes to the Home Screen | download, about 10 minutes of preparation, then a slow first boot and sign-in |
 
-Choose one on the welcome screen, and add others later in **Settings → Device**. The app
-downloads and prepares each of them on the phone. They are installed side by side, each with
-its own apps and data, and one runs at a time. In the experimental ones, some system services
-and apps do not work yet.
+- Shape `VM.Standard.A1.Flex` with 4 OCPUs and 24 GB, the whole of the Always Free allowance,
+  and an arm64 Linux image with kernel 5.13 or later (Ubuntu 22.04 and 24.04 both do). Make
+  the boot volume large enough for what you will run: 150 GB of the free 200 GB holds both
+  systems with room to spare.
+- Both systems run side by side on that VM: 15 of the 24 GB, and 2 of the 4 cores each.
+- Install Docker with the Compose plugin (on Ubuntu: `sudo apt install docker.io
+  docker-compose-v2`, then `sudo usermod -aG docker $USER` and sign in again).
+- Open no port in the VM's security list. Neither the viewer nor VNC is encrypted and the
+  viewer has no authentication: the ports below are published on the VM's loopback only, and
+  you reach them through SSH or a private network such as Tailscale.
 
-## What it can do
+## 2. Start iOS, macOS or both
 
-This list is about iOS; the other systems share the kernel, the graphics and the network.
+```sh
+curl -fsSLO https://raw.githubusercontent.com/ptrinh/iDroid-OCI-A1/main/docker-compose.oci-a1.yml
+export IDROID_VNC_PASSWORD=change-me     # optional; up to 8 characters count
+docker compose -f docker-compose.oci-a1.yml up -d ios    # iPhone
+docker compose -f docker-compose.oci-a1.yml up -d mac    # macOS
+docker compose -f docker-compose.oci-a1.yml logs -f mac  # watch the download and the boot
+```
 
-- **Ordinary app, no flashing or root.** Your Android system and data stay untouched.
-  Switching away keeps iOS running in the background; force-stopping or uninstalling the app
-  shuts it down cleanly.
-- **Native speed.** iOS code runs directly on your phone's CPU with no instruction
-  translation. After initial setup, iOS boots to the Home Screen in under a minute.
-- **Hardware-accelerated graphics (up to 120 FPS).** Metal runs on your phone's GPU via
-  Vulkan at up to your screen's refresh rate. Devices without a supported GPU are not
-  supported; CPU rendering can be chosen there, and is slow.
-- **Full-screen touch, gestures, keys, and sound.** Displays edge-to-edge around camera
-  cutouts, supports iOS edge swipes (Home, Control Center) and Android volume keys, and
-  plays iOS audio through your speaker.
-- **Internet access.** iOS apps share your Android device's outbound network connection,
-  while internal listening services stay confined to loopback.
-- **Install `.ipa` apps.** Share an `.ipa` file to iDroid or open it with *"Install in
-  iOS"* to install unencrypted builds onto the Home Screen. (App Store downloads are
-  encrypted and will not run.) The same installer accepts IPA-format `.tipa` files.
-  For downloads inside iOS, install **iDroid Assistant** in Android settings
-  within iDroid, then share a file from Files to iDroid and confirm in iOS.
-  This does not provide TrollStore privileges.
-- **Browse an Android folder in Files (experimental).** Choose *Shared Android folder*
-  in iDroid settings and grant read access to one folder. In the iOS assistant, tap
-  *Connect or refresh Android folder*, then enable *iDroid* in *Files → Browse → … → Edit*.
-  Update the assistant in iDroid settings after upgrading the bundled provider.
-  Refresh from the assistant after changes. Stopping sharing blocks new reads but
-  does not erase copies already downloaded to iOS.
+| | web viewer | VNC | volume |
+| --- | --- | --- | --- |
+| `ios` | 127.0.0.1:8080 | 127.0.0.1:5900 | `idroid-data` |
+| `mac` | 127.0.0.1:8081 | 127.0.0.1:5901 | `idroid-mac-data` |
+
+The same by hand, for iOS:
+
+```sh
+docker run -dt --name idroid-ios --platform linux/arm64 --security-opt seccomp=unconfined \
+  --cpus 2 --cpu-shares 16 -m 6g --restart no \
+  -p 127.0.0.1:8080:8080 -p 127.0.0.1:5900:5900 -v idroid-data:/data \
+  -e IDROID_PROFILE=a1 ghcr.io/ptrinh/idroid-oci-a1:latest
+```
+
+and for macOS: `-m 9g`, `-e IDROID_DEVICE=MacBookAir10,1`, a volume and ports of its own. Keep
+`-t` (Compose: `tty: true`): macOS stops early in boot without a terminal. Each container is
+held to 2 of the 4 cores at a low share, so a boot or an install does not starve what else
+the VM runs. If you run one system only and nothing else, give it all 4 (`cpus: 4`).
+
+The image holds no Apple software. The first start downloads the firmware from Apple into the
+volume and prepares it; later starts reuse the volume and take a minute or two.
+
+## 3. Look at it
+
+From your own machine:
+
+```sh
+ssh -L 8080:127.0.0.1:8080 -L 8081:127.0.0.1:8081 user@your-vm
+```
+
+then open http://127.0.0.1:8080 (iOS) or http://127.0.0.1:8081 (macOS). Click the picture
+first so it has the keyboard. On iOS the mouse is a finger; the buttons under the picture are
+Home Swipe, Wake / Power, the volume keys and Control Center. On macOS the mouse, wheel and keyboard go through, and ⌘ is the
+browser's Meta key.
+
+**macOS, the first time.** Sign in as `darwin`, password `darwin`. The first sign-in takes
+several minutes while caches and shaders are made. When the desktop is up, restart the
+container once (`docker compose -f docker-compose.oci-a1.yml restart mac`): the next boot
+reads the shader cache and uses far less memory. Do the same after pulling a newer image or
+changing the job lists below. Do not leave the login window up: until somebody signs in, two
+of macOS's daemons keep more than a core busy. Sign in, and lock the screen
+(Control-Command-Q) if you want it locked.
+
+**Both** reach the Internet through the VM: there is nothing to configure.
+
+## 4. Settings
+
+Set them under `environment:` in the Compose file, or with `-e`. A changed setting takes
+effect at the next start of the container; the ones marked *once* are written into the
+system's files the first time and are not undone by unsetting them.
+
+`IDROID_PROFILE=a1` (which the Compose file sets) chooses the defaults shown here.
+
+For both systems:
+
+| Variable | Default with `a1` | What it does |
+| --- | --- | --- |
+| `IDROID_DEVICE` | `iPhone14,7` | `MacBookAir10,1` for macOS |
+| `IDROID_REFRESH` | `30` | the display's refresh rate: half the frames to draw and send |
+| `IDROID_WEB_FPS` | `15` | frames a second the web viewer is sent |
+| `IDROID_WEB_WIDTH`, `IDROID_WEB_QUALITY` | | the viewer's picture: its width in pixels and its JPEG quality |
+| `IDROID_WEB_IDLE` | `15` | seconds without a viewer after which the picture is no longer read out (`0`: never) |
+| `IDROID_VNC_PORT` | `5900` | `0` for no VNC server |
+| `IDROID_VNC_PASSWORD` | none | VNC password; without one anybody who reaches the port is in |
+| `IDROID_VNC_WIDTH` | the viewer's width (720 for a phone) | a wider screen is scaled down to this for VNC |
+| `IDROID_VNC_CTRL_CMD` | `0` | `1` turns Control into Command, for a PC keyboard driving macOS |
+| `IDROID_KEEP_FIRMWARE` | `0` | `1` keeps the downloaded firmware after the install |
+
+For iOS:
+
+| Variable | Default | What it does |
+| --- | --- | --- |
+| `IDROID_IOS_GUEST_EXTRAS` | `0` | `1` also installs upstream's extras for a phone, which a server has no use for: status-bar and sensor hooks, AirDrop, the speaker's driver |
+
+For macOS:
+
+| Variable | Default with `a1` | What it does |
+| --- | --- | --- |
+| `IDROID_MAC_PANEL` | `1280x720@166` | the desktop's size, `WxH[@PPI]`. Fewer pixels are the one thing that makes drawing on the CPU much faster |
+| `IDROID_MAC_WALLPAPER` | `#1D2545` | the desktop as one colour (`#RRGGBB`); empty keeps Apple's picture. *Once* |
+| `IDROID_MAC_SCREENSAVER` | `0` | `1` keeps the screen saver. Its film is decoded and drawn on the CPU: about 1.6 cores for as long as the desktop is left alone |
+| `IDROID_MAC_WIDGETS` | `0` | `1` keeps desktop and Notification Centre widgets (nine processes, about 0.3 GB) |
+| `IDROID_MAC_TRIM` | empty | more to turn off, see below |
+| `IDROID_MAC_DISABLE_JOBS` | 30 launchd labels | services that never start: iCloud, Photos, Software Update, location, App Intents, background scheduling, Wi-Fi, nearby devices, media remote, Siri's daemons, telemetry, widgets. Set it to your own list, or empty for none |
+| `IDROID_MAC_LAZY_JOBS` | `com.apple.chronod com.apple.systemsettingsagent` | services started when first asked for, not at login |
+| `LP_NUM_THREADS` | the CPUs allowed, at most 2 | threads of the software renderer |
+| `IDROID_LINK_PACE` | `1` | the compositor draws only the frames a viewer reads; `0` lets it run free (slower to watch) |
+| `IDROID_GPU` | `1` | `0` starts no GPU host (macOS then shows nothing) |
+
+`IDROID_MAC_TRIM` takes one or more of these words, separated by spaces or commas. None is on
+by default, because each takes something away that you can see:
+
+| Word | Turns off | You lose |
+| --- | --- | --- |
+| `services` | 19 services that start on demand and then stay | Contacts, Calendar and Clock data access, Maps' and Weather's location lookups, Siri suggestions |
+| `motion` | window, Dock and Finder animations; turns Reduce Motion on. *Once* | the animations |
+| `widgets` | the widget host | nothing more under `a1`, where it is already off |
+| `all` | the three above | |
+| `storage` | deletes about 45 apps, Japanese and Korean fonts, other languages' data, unused wallpapers and logs. *Once, and for good*: only a reinstall brings them back, so `all` leaves it out | those apps and languages. English, Vietnamese and Chinese stay |
+
+```yaml
+    environment:
+      IDROID_DEVICE: "MacBookAir10,1"
+      IDROID_PROFILE: "a1"
+      IDROID_MAC_TRIM: "services motion"
+      IDROID_MAC_PANEL: "1152x648@166"
+```
+
+## 5. Remote desktop with Apache Guacamole
+
+The image has a VNC server for both systems (`docker/vnc_server.py`): the same picture and
+the same mouse and keyboard as the web viewer, from the login window on, at no cost while
+nobody is connected. There is no RDP server in iOS or macOS here, so in Guacamole the
+connection's protocol is **VNC**, not RDP.
+
+If Guacamole runs on the same VM, let `guacd` reach the ports. The simplest way is one more
+Compose file beside the first:
+
+```yaml
+# guacamole.yml
+services:
+  guacd:
+    image: guacamole/guacd
+    network_mode: host           # reaches 127.0.0.1:5900 and :5901
+  guacamole:
+    image: guacamole/guacamole
+    environment:
+      GUACD_HOSTNAME: host.docker.internal
+      GUACAMOLE_HOME: /guac-home
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    volumes: ["./guac-home:/guac-home:ro"]
+    ports: ["127.0.0.1:8088:8080"]
+```
+
+(`guacd` then listens on the host's port 4822: keep that port closed to the outside, as the
+security list does by default.) With `guac-home/user-mapping.xml`:
+
+```xml
+<user-mapping>
+  <authorize username="me" password="a-long-password">
+    <connection name="macOS">
+      <protocol>vnc</protocol>
+      <param name="hostname">127.0.0.1</param>
+      <param name="port">5901</param>
+      <param name="password">change-me</param>
+      <param name="encodings">tight zlib raw</param>
+      <param name="cursor">remote</param>
+    </connection>
+    <connection name="iOS">
+      <protocol>vnc</protocol>
+      <param name="hostname">127.0.0.1</param>
+      <param name="port">5900</param>
+      <param name="password">change-me</param>
+      <param name="encodings">tight zlib raw</param>
+      <param name="cursor">remote</param>
+    </connection>
+  </authorize>
+</user-mapping>
+```
+
+Start it with `docker compose -f guacamole.yml up -d` and open
+http://127.0.0.1:8088/guacamole through an SSH tunnel, or put it behind your own HTTPS proxy.
+With a Guacamole that keeps its connections in a database, make the same two connections in
+its settings page.
+
+- **Encodings** must be `tight zlib raw`. Guacamole's own list has no Tight, and without it
+  every change is sent uncompressed. With it only the part of the screen that changed is
+  sent, as JPEG.
+- **Cursor** `remote` shows the system's own pointer only. With `local` you see two.
+- **Password** is `IDROID_VNC_PASSWORD`. VNC compares the first 8 characters only, so treat
+  it as a latch, not a lock: the port stays on loopback or a private network.
+- **Guacamole on another machine**: forward the port there with SSH
+  (`ssh -N -L 5901:127.0.0.1:5901 user@your-vm`) and point the connection at the forwarded
+  port.
+- Not carried over VNC: the clipboard, sound, and iOS's power and volume keys (the web
+  viewer has buttons for them; Home is a swipe up from the bottom edge).
+
+Any other VNC client works the same way (`vnc://127.0.0.1:5901` through the tunnel).
+
+## 6. Upkeep
+
+```sh
+docker compose -f docker-compose.oci-a1.yml pull && docker compose -f docker-compose.oci-a1.yml up -d
+docker compose -f docker-compose.oci-a1.yml stop mac          # stop; the volume stays
+docker compose -f docker-compose.oci-a1.yml down -v           # remove both systems and their data
+```
+
+A system an older image installed is brought up to date at each start. Restart macOS once
+more after an update (see above).
+
+## 7. When something is wrong
+
+| What you see | Why, and what to do |
+| --- | --- |
+| macOS stops early in boot | no terminal: run with `-t` or `tty: true` |
+| macOS has no menu bar after an update or a changed job list | restart the container once |
+| A core or more busy with nobody using macOS | the login window is up: sign in. Or the screen saver was turned back on |
+| Everything is slow to draw | there is no GPU: the CPU draws. Use a smaller `IDROID_MAC_PANEL`, add `motion` to `IDROID_MAC_TRIM`, keep the one-colour desktop |
+| Two pointers in Guacamole | set the connection's cursor to `remote` |
+| Guacamole is slow and the network is busy | the connection's encodings are not `tight zlib raw` |
+| Safari on iOS says it is not connected | an image from before 2027: pull the current one |
+| Out of memory on the first macOS boot | the first boot compiles every shader: give the container 9 GB, and restart once after signing in |
+
+Logs: `docker compose -f docker-compose.oci-a1.yml logs mac`, and inside the volume
+`/data/mac/gpu-host.log`.
 
 ## How it works
 
-Android phones and Apple's devices share the arm64 architecture, so iDroid replaces only the
-kernel. iOS is the example here; the other systems run the same way:
+- **`ikernel` plays XNU.** Every system call the guest makes is caught with `seccomp` and
+  answered by `ikernel` (BSD calls, Mach IPC, IOKit and more). Each guest process is an
+  ordinary Linux process in the container.
+- **The network is the VM's.** The guest's sockets are the host's, and a small daemon in the
+  guest answers its name lookups, so iOS and macOS are online with nothing to set up.
+- **Graphics without a GPU.** macOS's WindowServer needs a Metal device. Metal is turned into
+  Vulkan by [reims-vgpu](https://github.com/steelbrain/reims-vgpu), and with no GPU in the VM
+  Vulkan is Mesa's llvmpipe: the CPU. That is why macOS is slow to watch and why fewer pixels
+  help most. iOS draws in software by itself.
+- **The picture leaves by the viewer.** `docker/web-panel.py` serves it to a browser and
+  `docker/vnc_server.py` to a VNC client; both send only while somebody is looking.
+- **Instructions the CPU lacks.** The Neoverse-N1 is older than what macOS 27 is built for;
+  `ikernel` emulates the few Armv8.5 instructions it meets (`kernel/isa_compat.cpp`).
+- **A system prepared once.** `fwprep` unpacks the firmware into the volume and decides which
+  of the system's services start; the settings above are its inputs.
 
-- **`ikernel` plays XNU.** Every system call iOS makes is intercepted via `seccomp` and
-  answered by `ikernel` (BSD calls, Mach IPC, IOKit, and more).
-- **Real processes.** Each iOS process runs as a Linux process inside the app's sandbox,
-  sharing kernel state through shared memory.
-- **Metal on your GPU.** On supported GPUs, Metal is translated to Vulkan through
-  [reims-vgpu](https://github.com/steelbrain/reims-vgpu) and `metal2vulkan`, with CPU
-  rendering as fallback.
-- **Hardware described, not emulated.** The display, touch, volume keys, speaker, and motion
-  sensors (accelerometer, gyroscope, magnetometer, with device motion and which way up the
-  phone is held, so the screen turns with it), and the ambient light sensor (for True Tone)
-  are exposed directly to iOS as its own devices.
+More: [docs/architecture.md](docs/architecture.md), [gpu/README.md](gpu/README.md).
 
-For technical details, see [docs/architecture.md](docs/architecture.md) and
-[gpu/README.md](gpu/README.md).
+## Building the image yourself
 
-## Requirements
+`.github/workflows/docker.yml` builds and publishes the image on every push to `main`
+(natively, on an arm64 runner). `docker compose up --build` with
+[docker-compose.yml](docker-compose.yml) builds it locally, with two limits: the guest's Metal
+driver and network daemons are built only by Xcode, so the workflow takes them from
+upstream's release of the same version (and checks their SHA-256), and a local build has
+none unless you mount them (see the [Dockerfile](Dockerfile)).
 
-The in-app setup guide checks your device automatically. See
-[KNOWN-ISSUES.md](KNOWN-ISSUES.md) for current device and GPU compatibility.
+`scripts/linux-native.sh` runs the same thing without Docker (`extract IMAGE`, then `start`
+and `stop`, as root); the viewer then listens on every address, so firewall it.
 
-| Requirement | Details |
-| --- | --- |
-| **Processor** | arm64 with LSE atomics |
-| **Kernel** | Linux 4.19+ without pointer authentication. With it, Linux 5.13+ or a kernel with PAC key control backported (e.g. Android 5.10 GKI). |
-| **Memory** | 6 GB RAM minimum (8 GB recommended). Devices with 4 GB or less are not supported. |
-| **Free storage** | 50 GB free for iOS (less when using a local IPSW file), 24 to 65 GB for [the other systems](#supported-systems) |
-| **GPU** | Android 11 or later and a supported GPU ([KNOWN-ISSUES.md](KNOWN-ISSUES.md#gpu)). Other devices are not supported: iOS starts there only once you choose CPU rendering, which is slow. |
-| **Firmware** | iOS 27.2.1 for iPhone 14, or [another system's](#supported-systems), downloaded from Apple's servers during setup (Apple's software, under Apple's license; complying with that license is up to you) |
+## Keeping the fork up to date
 
-## Getting started
+`main` is upstream (`tiann/iDroid`) with the fork's work on top. What is the fork's own:
 
-1. Download the latest `iDroid-*.apk` from
-   [Releases](https://github.com/tiann/iDroid/releases/latest), install it, and open it.
-   Untested builds of the latest code, made at every change, are the
-   [beta](https://github.com/tiann/iDroid/releases/tag/beta) pre-release; turn on
-   **Settings → About and updates → Beta builds** to be offered them in the app.
-2. Choose a system (iOS unless you pick another) and follow the first-run setup guide:
-   - **Check device:** checks processor, kernel, memory, storage, and GPU.
-   - **Allow processes:** lifts Android's child-process ("phantom process") limit
-     (Developer options on Android 13+, ADB on Android 12) and allows background running.
-   - **Get firmware:** downloads the required firmware (~11 GB for iOS, resumable) from
-     Apple's servers, or lets you pick a firmware file already on your phone.
-   - **Prepare:** unpacks and prepares the firmware on the phone (about two minutes).
-3. **Boot.** The first boot of iOS takes a few minutes at the Apple logo, like setting up a
-   newly restored iPhone. Later boots take under a minute and go straight to the Home Screen
-   (by default there is no lock screen, and the side button does not lock; Settings → Display and graphics → Lock Screen turns the guest's own Lock Screen on, locking iOS when you leave iDroid and waking it to the Cover Sheet when you return — swipe up to unlock, with no guest passcode, so Android's lock remains the protection). macOS starts at its login
-   window instead: sign in as `darwin` with the password `darwin`.
-4. **Add another system** (optional) in **Settings → Device**, and switch between the
-   installed ones there. Switching shuts down the one that is running.
+- `docker/`, `Dockerfile`, `docker-compose*.yml`, `scripts/build-gpu-linux.sh`,
+  `scripts/linux-native.sh`;
+- `gpu/host/host_linux.hpp` and four small `__ANDROID__` splits in `gpu/host/gpu-host.cpp`;
+- `kernel/`: the link pacing (`IDROID_LINK_PACE`);
+- `tools/fwprep`: the macOS job lists taken from the environment, and Reduce Transparency
+  once per macOS root;
+- `.github/workflows/docker.yml` (the only workflow kept), this README and `docs/oci-a1.md`.
 
-### Getting back to Android
-
-Leave iDroid the way you leave any app, with the Android home gesture or the recents button, then long press the iDroid icon on your home screen, open Settings, and scroll to the bottom of the first page. **Shut down all instances** stops the running systems, the GPU host and the background service, then closes the app, and you are back on Android. Apps and data stay where they are.
-
-The Android back button will not do it. On iPhone it sends the iOS home command, which keeps you inside.
-
-Swiping the app away is not the same thing either. iOS keeps running in the background until you shut it down, unless you turn on **Shut down iOS on swipe** under Settings, Navigation and input.
-
-If you want the space back rather than a way out, delete the system instead: Settings, Device, **Delete a system**.
-
-### External keyboards
-
-Connect a physical keyboard to Android before boot or while iOS is running. The phone
-accepts up to eight keyboards independently, including standalone keypads that
-Android identifies by their ten numeric keypad keys. To select a layout in iOS, open
-**Settings → General → Keyboard → Hardware Keyboard**. Android forwards key presses.
-iOS handles input methods and key repeat. Leaving the panel releases held keys.
-Unplugging the last keyboard removes it from iOS and restores software input.
-Android can reserve system shortcuts and some keyboards handle Fn internally. Lock lights
-can follow iOS only when Android exposes them as individually controllable lights.
-
-### External mice
-
-Connect a mouse to Android before or while iOS is running. iOS receives up to eight
-independent mice with relative movement, horizontal and vertical scrolling and up to
-eight buttons when Android delivers the extra buttons as distinct keys. Apps can
-use `GCMouse` directly. iDroid does not draw a cursor or turn clicks into touches.
-If a typing keyboard also advertises a mouse, its pointer appears only after actual
-movement, a mouse button press or scrolling. Typing alone does not capture the pointer.
-
-For the iPhone system pointer, enable **Settings → Accessibility → Touch → AssistiveTouch**
-in iOS. **Pointer Style** controls automatic hiding. **Always Show Menu** controls the
-floating menu button.
-
-### Stylus
-
-An Android stylus such as the S Pen is an Apple Pencil on the iPad, with pressure, tilt,
-hovering and the eraser. A click of the pen's button is the Pencil's double-tap (in Notes,
-for example, it switches to the eraser and back). The iPhone and the Mac take no Apple Pencil,
-so there the pen is a mouse: hovering moves the pointer, the tip taps (the Mac's left
-button), and a click of the pen's button, or the tip with the button held, is a right click. The iPhone shows its
-pointer only with AssistiveTouch on, as for a mouse.
-
-### Game controllers
-
-Connect up to four controllers to Android before boot or while iOS is running.
-Each has its own sticks, triggers, buttons, player indicator and vibration output.
-Disconnecting one releases its controls without resetting the others. Games use the
-system Game Controller framework. Controller-specific features depend on what Android
-exposes. Player lights and independent motors require support from the controller and
-Android. Nintendo player assignment stays in iOS because Android's Switch LED driver can
-block input across the entire phone. iDroid never opens a light session on these
-controllers or drives raw brightness LEDs as player indicators. Rumble needs Android
-to expose a controller vibrator. For instance, a Switch-compatible controller can
-provide motion but not vibration on a kernel built without Nintendo force feedback.
-
-A left and right Joy-Con automatically share one slot. Existing pairs stay together.
-Disconnect either half to use the other separately. With several unmatched
-halves, Android device order decides the pairs.
-
-On Android 12 or later, controllers can supply their own accelerometer and gyroscope
-and receive RGB light commands. DualShock 4 and DualSense touchpads need absolute
-Android touchpad events. Elite paddles and M1–M4 need distinct key codes. Buttons
-that firmware maps to the same codes as face buttons remain indistinguishable.
-An unambiguously matched USB controller headset can play the guest's audio. Other
-audio routes stay with Android. There is no controller microphone input, programmable
-DualSense trigger resistance, HD audio haptics or vendor configuration editor.
-
-For local builds, run `scripts/build-gamepad.sh` before `scripts/build-apk.sh` to include
-the feedback plug-in. No USB takeover or root is needed.
-
-### Running in Docker
-
-You can also run iOS with iDroid on an `arm64` Linux host (Linux 5.13+) or an Apple Silicon Mac
-(via OrbStack, Docker Desktop, or Colima) with at least 8 GB of RAM available to Docker
-(on macOS, allocate at least 8 GB to the Docker VM) and ~40 GB free disk:
+To move to a newer upstream:
 
 ```sh
-docker run --rm -it \
-  --platform linux/arm64 \
-  --security-opt seccomp=unconfined \
-  -p 127.0.0.1:8080:8080 \
-  -v idroid-data:/data \
-  ghcr.io/tiann/idroid:latest
+git remote add upstream https://github.com/tiann/iDroid.git   # once
+git fetch upstream && git checkout -b next main && git merge upstream/main
 ```
 
-The image contains no Apple firmware: on first start, it downloads the required iOS
-firmware (~11 GB) from Apple's servers into the `idroid-data` volume and prepares the
-rootfs; subsequent runs reuse that volume. Once booted, open http://127.0.0.1:8080 for the
-interactive web viewer. See [Dockerfile](Dockerfile) and
-[docker-compose.yml](docker-compose.yml) to build locally or mount optional guest
-components.
-
-### Troubleshooting & bug reports
-
-Read [KNOWN-ISSUES.md](KNOWN-ISSUES.md) before opening an issue. Right after the problem,
-before reopening the app (each boot overwrites the log), long-press iDroid's icon →
-**Settings** → **Feedback and diagnostics** → **Share logs**. Attach the ZIP to a
-[bug report](https://github.com/tiann/iDroid/issues/new/choose).
+Expect conflicts in `README.md` (keep this one), `gpu/host/gpu-host.cpp` (take upstream's, put
+the splits back: grep `__ANDROID__` in the old one), `docker/web-panel.py`, `Dockerfile` and
+the deleted workflows (`git rm` them again). When upstream's host names a new `DisplayOut`
+member, give `host_linux.hpp` a stub of it: `scripts/build-gpu-linux.sh` checks
+`gpu-host.cpp`'s syntax first, so the image build says what is missing within a minute. Then
+move the release pin in `docker.yml` (URL and SHA-256) to the release the merge is of: the
+Metal driver taken from it must come from the same `gpu/sources.lock` as the `gpu-host` the
+image builds. Push the branch, run the Docker workflow on it
+(`gh workflow run Docker --ref next`), boot `ghcr.io/ptrinh/idroid-oci-a1:next` on an A1, and
+only then fast-forward `main` to it.
 
 ## Documentation
 
-Want to build iDroid from source, inspect how it works, or contribute?
-
 | Document | Contents |
 | --- | --- |
-| [docs/building.md](docs/building.md) | Building from source, deploying from a computer, and host-side firmware setup |
-| [docs/development.md](docs/development.md) | Running tests, `ikernel` options, remote panel/audio tools, and debugging |
-| [docs/tvos.md](docs/tvos.md), [docs/homeview.md](docs/homeview.md) | Using the Apple TV and HomeView systems, and how their firmware is prepared |
-| [docs/visionos.md](docs/visionos.md) | Running visionOS on one display, requirements, and controls |
-| [docs/layers.md](docs/layers.md) | Layered architecture and the contracts in `docs/contracts/` |
-| [docs/pacga.md](docs/pacga.md) | Rewriting trapping `pacga` instructions to stubs on cores without PAuth |
-| [docs/settings-and-translations.md](docs/settings-and-translations.md) | Android Settings layout and translation guidelines |
-| [docs/architecture.md](docs/architecture.md) | System internals, Android app details, host links, and repository layout |
-| [gpu/README.md](gpu/README.md) | Hardware rendering, GPU build, tests, and frame-rate benchmarks |
-| [docs/gpu/README.md](docs/gpu/README.md) | GPU engineering notes and driver workarounds |
-| [KNOWN-ISSUES.md](KNOWN-ISSUES.md) | Known issues, device requirements, and GPU support status |
+| [docs/oci-a1.md](docs/oci-a1.md) | What was measured on the A1, and why the defaults are what they are |
+| [docs/architecture.md](docs/architecture.md) | System internals and repository layout |
+| [docs/building.md](docs/building.md), [docs/development.md](docs/development.md) | Building from source, tests, `ikernel` options and debugging |
+| [gpu/README.md](gpu/README.md), [docs/gpu/README.md](docs/gpu/README.md) | The Metal-to-Vulkan path and its engineering notes |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Licensing rules, DCO sign-off, and clean-room policy |
+
+Problems with iDroid itself, on any hardware, belong [upstream](https://github.com/tiann/iDroid/issues).
 
 ## Legal
 

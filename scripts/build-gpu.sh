@@ -274,7 +274,14 @@ build_bundle() {
     : > "$W/wire-version-$WIRE"
     codesign --force --sign - "$W"
     echo "built $W"
-    # macOS's: reims-vgpu's own guest bundle build (arm64e + arm64 universal, Contents/MacOS layout).
+    build_bundle_mac
+}
+
+# macOS's: reims-vgpu's own guest bundle build (arm64e + arm64 universal, Contents/MacOS layout).
+# Alone as `build-gpu.sh bundle-mac`: it needs Xcode's clang and the macOS SDK, and no Rust or
+# iOS SDK (the Docker workflow builds it so, on a macOS runner).
+build_bundle_mac() {
+    local SRC=$RVG/guest/bundle JOBS=${JOBS:-10}
     local M=$GPU_OUT/bundle-mac
     rm -rf "$M"; mkdir -p "$M"
     make -C "$SRC" -j"$JOBS" BUILD="$M/build" PACKAGE_ARCHS="arm64e arm64" package
@@ -518,11 +525,12 @@ for part in "$@"; do
     case "$part" in
         lib) build_lib ;;
         bundle) build_bundle ;;
+        bundle-mac) build_bundle_mac ;;
         host) build_host ;;
         record) build_record ;;
         driver) build_driver ;;
         shim) build_shim ;;
-        *) echo "build-gpu.sh: no part '$part' (lib, bundle, host, record, driver, shim)" >&2; exit 2 ;;
+        *) echo "build-gpu.sh: no part '$part' (lib, bundle, bundle-mac, host, record, driver, shim)" >&2; exit 2 ;;
     esac
 done
 

@@ -618,9 +618,24 @@ func launchdPruneStamp(root string) string {
 		return strings.TrimSpace(launchdPruneVersion) + "-watch1\n"
 	}
 	if !hasAppCryptex(root) {
-		return strings.TrimSuffix(launchdPruneVersion, "\n") + "-noapp\n"
+		return strings.TrimSuffix(launchdPruneVersion, "\n") + "-noapp" + iosExtraDisabledStamp() + "\n"
 	}
-	return launchdPruneVersion
+	return strings.TrimSuffix(launchdPruneVersion, "\n") + iosExtraDisabledStamp() + "\n"
+}
+
+// iosExtraDisabledJobs is the set of launchd labels named in IDROID_IOS_DISABLE_JOBS (separated
+// by spaces or commas): daemons a host with little to spare leaves out of an iPhone's or
+// iPad's job cache on top of launchdDisabledLabels, so that nothing can start them on demand
+// either. The core and eager lists above are never touched by it: those daemons' clients
+// stall or spin without them. The cache is made again from its .orig copy whenever the set
+// changes (the stamp carries it), so a label taken off the variable is back at the next start.
+var iosExtraDisabledJobs = macJobsNamedIn("IDROID_IOS_DISABLE_JOBS")
+
+func iosExtraDisabledStamp() string {
+	if len(iosExtraDisabledJobs) == 0 {
+		return ""
+	}
+	return "+without:" + strings.Join(sortedLabels(iosExtraDisabledJobs), ",")
 }
 
 func jobProgram(job map[string]any) string {
@@ -847,7 +862,8 @@ func pruneSystemJobs(doc map[string]any, watch, appCryptex, tv, vision bool) {
 			if launchdCoreKeepLabels[label] || launchdEagerLabels[label] || (watch && watchKeepLabels[label]) || (tv && (label == "com.apple.PineBoard" || label == "com.apple.BreadBoard")) {
 				continue
 			}
-			if disabled[label] || (!watch && !appCryptex && strings.HasPrefix(jobProgram(job), appCryptexPrefix)) {
+			if disabled[label] || (!watch && !tv && !vision && iosExtraDisabledJobs[label]) ||
+				(!watch && !appCryptex && strings.HasPrefix(jobProgram(job), appCryptexPrefix)) {
 				delete(lds, key)
 				continue
 			}
@@ -1268,6 +1284,9 @@ func jobCmd(args []string) (result error) {
 			return err
 		}
 		if err := refreshMacSetuidModes(*root); err != nil {
+			return err
+		}
+		if err := refreshMacReduceTransparency(*root); err != nil {
 			return err
 		}
 		return refreshMacDefaultWallpaper(*root)

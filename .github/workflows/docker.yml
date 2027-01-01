@@ -1,13 +1,15 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 # Builds the firmware-free arm64 Linux Docker image (ikernel + fwprep + web panel) natively on
-# ubuntu-24.04-arm and publishes it to GHCR (ghcr.io/tiann/idroid) on main and v* tags.
-# Pull requests build the image without pushing.
+# ubuntu-24.04-arm and publishes it to GHCR (ghcr.io/<owner>/idroid, i.e. a fork's own image) on
+# main and v* tags. One image runs the iPhone (iOS) or, with IDROID_DEVICE=MacBookAir10,1, macOS.
+# Pull requests build the image without pushing. A push to a claude/** branch, or a manual run
+# (Actions -> Docker -> Run workflow) from any branch, publishes ghcr.io/<owner>/idroid:<branch>.
 name: Docker
 
 on:
   push:
-    branches: [main]
+    branches: [main, next, 'claude/**']
     tags: ['v*']
     paths:
       - 'Dockerfile'
@@ -19,6 +21,13 @@ on:
       - 'tools/fwprep/**'
       - 'tools/panel.py'
       - 'docker/**'
+      - 'gpu/host/**'
+      - 'gpu/patches/**'
+      - 'gpu/sources.lock'
+      - 'gpu/env.sh'
+      - 'scripts/gpu-sources.sh'
+      - 'scripts/build-gpu.sh'
+      - 'scripts/build-gpu-linux.sh'
       - '.github/workflows/docker.yml'
   pull_request:
     paths:
@@ -31,8 +40,41 @@ on:
       - 'tools/fwprep/**'
       - 'tools/panel.py'
       - 'docker/**'
+      - 'gpu/host/**'
+      - 'gpu/patches/**'
+      - 'gpu/sources.lock'
+      - 'gpu/env.sh'
+      - 'scripts/gpu-sources.sh'
+      - 'scripts/build-gpu.sh'
+      - 'scripts/build-gpu-linux.sh'
       - '.github/workflows/docker.yml'
   workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Extra image tag to publish (e.g. 0.1); empty for none'
+        required: false
+        default: ''
+      mac_runner:
+        description: 'Runner label for the macOS bundle job (default xcode-27; e.g. macos-26)'
+        required: false
+        default: 'xcode-27'
+      xcode:
+        description: 'Xcode folder suffix on that runner (default 27.2; e.g. 26.6)'
+        required: false
+        default: '27.2'
+      guest_apk:
+        description: 'APK to take the macOS guest parts (assets/gpu-mac, assets/daemons-mac) from; empty for the pinned release of tiann/iDroid'
+        required: false
+        default: ''
+      build_bundle:
+        description: 'Build reims-graphics.bundle on a macOS runner instead of taking the release APK''s'
+        type: boolean
+        required: false
+        default: false
+      bundle_run:
+        description: 'Run id to take reims-graphics-mac from, instead of building it on a Mac runner; empty to build'
+        required: false
+        default: ''
 
 concurrency:
   group: docker-${{ github.ref }}
@@ -42,14 +84,118 @@ permissions:
   contents: read
 
 jobs:
+  # macOS's Metal driver, reims-graphics.bundle: the guest's side of the GPU, which only Xcode
+  # builds (scripts/build-gpu.sh bundle-mac, from reims-vgpu's pinned sources and gpu/patches).
+  # The image carries it beside gpu-host, so that macOS finds a Metal device in a container.
+  # The image is still made without it (iOS needs none) where this job fails.
+  mac-bundle:
+    # Only on request (input build_bundle): the image otherwise takes the bundle of the release
+    # APK, which needs no macOS runner. Build it here after a change to the guest's side of the
+    # GPU (gpu/patches, gpu/sources.lock) that no release carries yet.
+    if: ${{ inputs.build_bundle == true && (inputs.bundle_run == '' || inputs.bundle_run == null) }}
+    runs-on: ${{ inputs.mac_runner || 'xcode-27' }}
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_${{ inputs.xcode || '27.2' }}.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v7
+      - name: GPU sources
+        run: scripts/gpu-sources.sh reims-vgpu metal2vulkan
+      - name: Metal bundle for macOS
+        run: JOBS=$(sysctl -n hw.ncpu) scripts/build-gpu.sh bundle-mac
+      - name: Pack
+        run: |
+          lipo -info build/gpu/bundle-mac/reims-graphics.bundle/Contents/MacOS/reims-graphics
+          COPYFILE_DISABLE=1 tar -C build/gpu/bundle-mac -czf reims-graphics-mac.tar.gz reims-graphics.bundle
+      - uses: actions/upload-artifact@v7
+        with:
+          name: reims-graphics-mac
+          path: reims-graphics-mac.tar.gz
+          if-no-files-found: error
+
   build:
+    needs: mac-bundle
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 30
+    timeout-minutes: 60
     permissions:
       contents: read
       packages: write
+      actions: read
     steps:
       - uses: actions/checkout@v7
+
+      - name: Download the macOS Metal bundle
+        if: needs.mac-bundle.result == 'success'
+        uses: actions/download-artifact@v8
+        with:
+          name: reims-graphics-mac
+          path: ${{ runner.temp }}/mac-bundle
+
+      # A manual run can name an earlier run whose bundle to reuse (input bundle_run).
+      - name: Download the macOS Metal bundle of an earlier run
+        if: inputs.bundle_run != '' && inputs.bundle_run != null
+        uses: actions/download-artifact@v8
+        with:
+          name: reims-graphics-mac
+          path: ${{ runner.temp }}/mac-bundle
+          run-id: ${{ inputs.bundle_run }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Put the bundle in the build context
+        if: needs.mac-bundle.result == 'success' || (inputs.bundle_run != '' && inputs.bundle_run != null)
+        run: |
+          mkdir -p docker/gpu-bundle-mac
+          tar -C docker/gpu-bundle-mac -xzf "$RUNNER_TEMP/mac-bundle/reims-graphics-mac.tar.gz"
+          ls -R docker/gpu-bundle-mac | head -20
+
+      # What macOS needs of the guest's side and only Xcode builds comes from tiann/iDroid's
+      # release APK of the version this branch is merged with (README.md, "Keeping the fork up
+      # to date": move the pin with every merge): the Metal driver reims-graphics.bundle, which
+      # must be of the same sources as gpu-host (gpu/sources.lock, gpu/patches), unless a macOS
+      # job or an earlier run gave one above; idroid-dns, without which macOS is offline
+      # (guest/dns/idroid-dns.c); and the input-source agent. None is committed
+      # (docker/gpu-bundle-mac/ and docker/guest-mac/ are ignored).
+      - name: macOS guest parts from the release APK
+        env:
+          GUEST_APK: ${{ inputs.guest_apk }}
+        run: |
+          pinned=https://github.com/tiann/iDroid/releases/download/v0.15.1/iDroid-v0.15.1.apk
+          sha256=70450952af10d33b318b9e22bfb71b3aa67a6378235a6089bab0df44dbc9384d
+          url="${GUEST_APK:-$pinned}"
+          curl -fsSL "$url" -o "$RUNNER_TEMP/idroid.apk"
+          if [ "$url" = "$pinned" ]; then
+            echo "$sha256  $RUNNER_TEMP/idroid.apk" | sha256sum -c -
+          fi
+          mkdir -p docker/guest-mac "$RUNNER_TEMP/apk"
+          unzip -q -o "$RUNNER_TEMP/idroid.apk" 'assets/daemons-mac/*' 'assets/gpu-mac/*' 'assets/audio-mac/*' \
+            'assets/daemons/*' 'assets/hooks-ios/*' 'assets/audio/*' -d "$RUNNER_TEMP/apk"
+          # iOS's guest parts, as the app's GuestFiles installs them: idroid-daemon (DNS for
+          # Network.framework and mDNSResponder, without which iOS says it is offline; the
+          # .ipa installer), its helper dylibs, the hooks and the speaker's driver.
+          # docker/entrypoint.sh puts them into the root (docker/guest-ios/ is ignored).
+          rm -rf docker/guest-ios && mkdir -p docker/guest-ios
+          cp -R "$RUNNER_TEMP/apk/assets/daemons" docker/guest-ios/daemons
+          cp -R "$RUNNER_TEMP/apk/assets/hooks-ios" docker/guest-ios/hooks
+          cp -R "$RUNNER_TEMP/apk/assets/audio/iDroidAudio.driver" docker/guest-ios/
+          test -s docker/guest-ios/daemons/idroid-daemon
+          chmod 755 docker/guest-ios/daemons/* docker/guest-ios/hooks/* docker/guest-ios/iDroidAudio.driver/iDroidAudio
+          cp "$RUNNER_TEMP/apk/assets/daemons-mac/idroid-location" docker/guest-mac/idroid-location
+          cp -R "$RUNNER_TEMP/apk/assets/audio-mac/iDroidAudio.driver" docker/guest-mac/
+          cp "$RUNNER_TEMP/apk/assets/daemons-mac/idroid-dns" docker/guest-mac/idroid-dns-mac
+          cp "$RUNNER_TEMP/apk/assets/daemons-mac/idroid-mac-input" docker/guest-mac/idroid-mac-input
+          chmod 755 docker/guest-mac/idroid-* docker/guest-mac/iDroidAudio.driver/Contents/MacOS/iDroidAudio
+          if [ ! -f docker/gpu-bundle-mac/reims-graphics.bundle/Contents/MacOS/reims-graphics ]; then
+            mkdir -p docker/gpu-bundle-mac
+            cp -R "$RUNNER_TEMP/apk/assets/gpu-mac/reims-graphics.bundle" docker/gpu-bundle-mac/
+            echo "reims-graphics.bundle: from $url"
+          fi
+          # The bundle and gpu-host must speak the same wire version (kernel/gpu.cpp refuses others).
+          want=$(sed -n 's/^reims-vgpu [^ ]* //p' gpu/sources.lock)
+          ls docker/gpu-bundle-mac/reims-graphics.bundle/Contents/Resources/ docker/guest-mac docker/guest-ios docker/guest-ios/daemons
+          echo "gpu/sources.lock pins reims-vgpu $want"
 
       - uses: docker/setup-buildx-action@v4
 
@@ -70,10 +216,12 @@ jobs:
             latest=false
           tags: |
             type=raw,value=latest,enable={{is_default_branch}}
+            type=ref,event=branch,enable=${{ github.event_name != 'pull_request' && github.ref_type == 'branch' && github.ref_name != github.event.repository.default_branch }}
             type=ref,event=tag
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
             type=sha,prefix=sha-
+            type=raw,value=${{ inputs.tag }},enable=${{ inputs.tag != '' }}
           labels: |
             org.opencontainers.image.licenses=GPL-3.0-or-later
 

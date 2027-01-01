@@ -119,3 +119,47 @@ func TestUpgradeLaunchdStampReadError(t *testing.T) {
 		t.Fatal("stamp read error changed the stamp directory")
 	}
 }
+
+// IDROID_IOS_DISABLE_JOBS leaves the named on-demand daemons out of an iPhone's cache, never
+// a core or eager one, and the stamp carries the set so that a change prunes again.
+func TestIOSExtraDisabledJobs(t *testing.T) {
+	old := iosExtraDisabledJobs
+	defer func() { iosExtraDisabledJobs = old }()
+	iosExtraDisabledJobs = map[string]bool{"com.apple.sharingd": true, "com.apple.backboardd": true, "com.apple.chronod": true}
+	job := func(label string) map[string]any {
+		return map[string]any{"Label": label, "RunAtLoad": true, "MachServices": map[string]any{label: true}}
+	}
+	lds := map[string]any{}
+	for _, l := range []string{"com.apple.sharingd", "com.apple.backboardd", "com.apple.chronod", "com.apple.geod"} {
+		lds["/System/Library/LaunchDaemons/"+l+".plist"] = job(l)
+	}
+	doc := map[string]any{"LaunchDaemons": lds}
+	pruneSystemJobs(doc, false, true, false, false)
+	for l, want := range map[string]bool{"com.apple.sharingd": false, "com.apple.backboardd": true, "com.apple.chronod": true, "com.apple.geod": true} {
+		if _, ok := lds["/System/Library/LaunchDaemons/"+l+".plist"]; ok != want {
+			t.Errorf("%s present = %v, want %v", l, ok, want)
+		}
+	}
+	// A watch's cache is not touched by the variable.
+	wlds := map[string]any{"k": job("com.apple.sharingd")}
+	pruneSystemJobs(map[string]any{"LaunchDaemons": wlds}, true, true, false, false)
+	if _, ok := wlds["k"]; !ok && !contains(disabledLabels(true), "com.apple.sharingd") {
+		t.Error("watch: com.apple.sharingd removed by IDROID_IOS_DISABLE_JOBS")
+	}
+	if got := iosExtraDisabledStamp(); got != "+without:com.apple.backboardd,com.apple.chronod,com.apple.sharingd" {
+		t.Errorf("stamp = %q", got)
+	}
+	iosExtraDisabledJobs = map[string]bool{}
+	if got := iosExtraDisabledStamp(); got != "" {
+		t.Errorf("empty stamp = %q", got)
+	}
+}
+
+func contains(list []string, s string) bool {
+	for _, v := range list {
+		if v == s {
+			return true
+		}
+	}
+	return false
+}

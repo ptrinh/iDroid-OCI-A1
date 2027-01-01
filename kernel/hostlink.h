@@ -325,6 +325,14 @@ void share_scanout(bool (*lock)(Picture*), void (*unlock)());
 // that takes those too reads it. The others get the link's next picture even if it is the last
 // one they were sent: they dropped that for the host's.
 void changed(bool shown_by_host = false);
+// Whether a client of the link is there to read the picture.
+bool has_reader();
+// For the compositor's process. read_mark() before the picture changes, then wait_read() after
+// changed(): waits until a client of the link has read the picture as it is now and sent it on
+// (or found it the one it sent last), `ms` milliseconds at most. True at once where the link
+// has no client; false if the time ran out.
+uint32_t read_mark();
+bool wait_read(uint32_t mark, int ms);
 void cursor_image(uint32_t width, uint32_t height, const uint8_t* rgba);
 // The display's colour matrix (IOMobileFramebufferSetMatrix: Night Shift, True Tone), row-major,
 // out = m · in on linear RGB. Clients that opt in get the latest, and it again on connecting.

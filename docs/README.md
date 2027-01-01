@@ -27,6 +27,8 @@ Developer and technical documentation for iDroid.
 
 ## Top-level project files
 
+- [Oracle Cloud A1: measurements](oci-a1.md) — what the `a1` Docker profile's defaults were
+  measured against (the guide itself is in the README).
 - [README.md](../README.md) — user-facing overview, demo, requirements, and quick start.
 - [AGENTS.md](../AGENTS.md) — concise entry point and progressive-disclosure guide for
   coding agents.

@@ -106,7 +106,13 @@
 
 #include "control_wait.hpp"
 #include "display_events.hpp"
+#ifdef __ANDROID__
 #include "display_out.hpp"
+#else
+#include "host_linux.hpp"
+#endif
+// frame_hint.hpp reaches APerformanceHint through dlopen("libandroid.so"), so it builds on Linux
+// and does nothing there (the library is not found).
 #include "frame_hint.hpp"
 #include "frame_trace.hpp"
 #include "gpu_perf.hpp"
@@ -266,6 +272,7 @@ bool g_trace = false;  // --trace: a line for each command buffer the GPU comple
 bool g_trace_draws = false;  // --trace-draws: --trace, with each render pass's fragment functions
 bool g_trace_pipelines = false;  // Correlate device-loss records even when a command buffer never completes.
 bool g_batch = true;  // --no-batch: the bundle's messages one a call, as before SubmitBatch
+uint32_t g_mode_width = 0, g_mode_height = 0;  // --mode: the headless display's mode, with no window
 bool g_pool = true;  // --no-pool: disable the Shared pool (shared buffers fall back to region)
 bool g_frame_hint = true;  // --no-frame-hint: no performance hint session (frame_hint.hpp)
 bool g_guest_work_hint = true;  // account for app work before the host's display copy
@@ -526,14 +533,25 @@ class Host {
     if (display) {
       window.mode_width = static_cast<uint16_t>(display->width());
       window.mode_height = static_cast<uint16_t>(display->height());
+#ifdef __ANDROID__
       rvg_android_set_native_window(display->window());
       const RvgAndroidAhbSink ahb_sink = display->ahb_sink();
       // The native window is also the fallback if auto cannot present directly.
       // Only the sink is optional. The Shared pool and queue selection are independent.
       rvg_android_set_ahb_sink(reader_only ? nullptr : &ahb_sink);
       say("display policy: %s", reader_only ? "reader" : "auto");
+#endif
       config.window = &window;
     }
+#ifndef __ANDROID__
+    else {
+      // A Linux host has no window: the display offers this mode and shows nothing, as
+      // RvgGraphicsDeviceConfig's `window` says (host_linux.hpp). 0 is the library's own 1920x1080.
+      (void)reader_only;
+      config.headless_mode_width = static_cast<uint16_t>(g_mode_width);
+      config.headless_mode_height = static_cast<uint16_t>(g_mode_height);
+    }
+#endif
     if (ram_size_) {
       // ram_map holds only the IOSurface RAM slab, not the guest's full RAM (iDroid has no VM).
       config.memory_map = &ram_map;
@@ -6111,6 +6129,7 @@ int main(int argc, char** argv) {
         ? kPresentDrawnPanVkMs : kPresentDrawnMs;
   }
   const char* path = argv[arg];
+  g_mode_width = mode_width, g_mode_height = mode_height;
   if ((driver || adapt || extension_filter_requested()) && !use_driver(driver, adapt)) return 1;
   signal(SIGPIPE, SIG_IGN);
   sockaddr_un addr = {};
