@@ -1,12 +1,17 @@
-<p align="center">
-  <img src="assets/idroid-logo.svg" alt="iDroid" width="96" height="96">
-</p>
-
 <h1 align="center">iDroid-OCI-A1</h1>
 
 <p align="center">
+  <b>A MacBook and an iPhone, free for life, for you or your agent to use, on OCI A1.</b><br>
   iOS and macOS on Oracle Cloud's Always Free Ampere A1 VM, in Docker, in your browser.<br>
   No KVM. No GPU. No CPU emulation.
+</p>
+
+<p align="center">
+  <b>English</b> · <a href="README.vi.md">Tiếng Việt</a> · <a href="README.zh-CN.md">简体中文</a>
+</p>
+
+<p align="center">
+  <img src="assets/oci-a1-macos.jpg" alt="macOS 27.2.1 on an Oracle Cloud A1 VM, seen through Apache Guacamole" width="800">
 </p>
 
 ---
@@ -28,6 +33,9 @@ and answers each system call on top of Linux.
 
 > **Work in progress.** Expect rough edges, and services and apps that do not run. The image
 > contains no Apple software: it downloads the firmware from Apple's servers onto your VM.
+>
+> "Free for life" rests on Oracle Cloud's Always Free tier; its terms are Oracle's and can
+> change.
 
 **Other hardware.** Phones, tablets, other arm64 boards, and the other systems upstream runs
 are not this fork's subject: see [tiann/iDroid](https://github.com/tiann/iDroid) and its
