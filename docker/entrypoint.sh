@@ -18,6 +18,26 @@ PANEL_PORT="${IDROID_PANEL_PORT:-27042}"
 WEB_PORT="${IDROID_WEB_PORT:-8080}"
 PROFILE="${IDROID_PROFILE:-}"
 
+# IDROID_KSM=1: every process of this container (ikernel and each guest process, gpu-host,
+# the viewer) lets the host's kernel merge its identical anonymous pages with any other
+# process's, in this container or another (prctl PR_SET_MEMORY_MERGE, Linux 6.4 or later;
+# it is inherited by fork and kept by exec, so it is set once, here). It only allows it: pages
+# are merged while the host runs KSM (scripts/a1-host-memory.sh on ksm) and not otherwise,
+# and on an older kernel the call fails and nothing changes. The a1 profile's default is 1.
+# docs/oci-a1.md has what it saved between two containers and what ksmd cost.
+[ "$PROFILE" = "a1" ] && : "${IDROID_KSM:=1}"
+if [ "${IDROID_KSM:-0}" = "1" ] && [ -z "${IDROID_KSM_DONE:-}" ]; then
+  export IDROID_KSM_DONE=1
+  exec python3 -c '
+import ctypes, os, sys
+libc = ctypes.CDLL(None, use_errno=True)
+if libc.prctl(67, 1, 0, 0, 0) != 0:  # PR_SET_MEMORY_MERGE
+    print("[idroid] IDROID_KSM=1: this kernel does not take PR_SET_MEMORY_MERGE (%s); "
+          "pages will not be merged" % os.strerror(ctypes.get_errno()), file=sys.stderr, flush=True)
+os.execv(sys.argv[1], sys.argv[1:])
+' "$0" "$@"
+fi
+
 # The CPUs this container may use: the cores it is allowed to run on, or fewer where a quota
 # (docker run --cpus) is lower.
 cpus_allowed() {
