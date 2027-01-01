@@ -336,7 +336,10 @@ hoặc cho nhiều agent:
 từng máy. Hai cách thuộc về kernel của máy chủ, container không bật được, nên là một script
 chạy trên VM (`sudo scripts/a1-host-memory.sh on|off|status`, và `install` để tự bật mỗi lần
 khởi động); không cần đổi gì ở các container. Số đo dưới đây là với hai Mac chạy song song;
-iOS chưa đo. Chi tiết ở
+còn với hai iPhone: một iPhone được cất đi từ 3,5 GB trong bộ nhớ còn 0,25 GB cộng 0,26 GB đã nén,
+KSM đưa bộ nhớ anonymous của cả hai từ 3,0 GB xuống 1,0 GB (phần lớn là gộp ngay trong từng
+iPhone, nên một máy chạy riêng cũng được lợi) với giá 9% một nhân, và bản clone chỉ thêm 3,2 GB
+đĩa vào 22 GB của máy đầu và có số serial riêng. Chi tiết ở
 [docs/oci-a1.md](docs/oci-a1.md#several-machines-memory-that-is-shared-or-put-away).
 
 | Cách | Bật thế nào | Mặc định | Đo với hai Mac |

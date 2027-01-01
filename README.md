@@ -351,7 +351,11 @@ several agents:
 each merely being small. Two are the host's kernel's, which no container can switch, so they
 are a script to run on the VM (`sudo scripts/a1-host-memory.sh on|off|status`, and `install`
 to have them at every boot); nothing in the containers needs changing for them. Measured with
-two Macs side by side; iOS has not been measured yet. The numbers are in
+two Macs side by side, and with two iPhones: a parked iPhone went from 3.5 GB in memory to
+0.25 GB plus 0.26 GB compressed, KSM took the pair's anonymous memory from 3.0 GB to 1.0 GB
+(most of it merges inside each iPhone, so it pays for one alone too) at 9% of a core, and a
+clone added 3.2 GB of disk to the first one's 22 GB and got a serial number of its own. The
+numbers are in
 [docs/oci-a1.md](docs/oci-a1.md#several-machines-memory-that-is-shared-or-put-away).
 
 | What | How to turn it on | Default | Measured with two Macs |

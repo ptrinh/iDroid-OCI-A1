@@ -35,8 +35,8 @@
 #     use "cp -a --no-preserve=links" into another volume).
 #
 # The clone is given a new hardware identity: its record is removed, and fwprep draws a new
-# serial number, UUID, ECID and MAC addresses at the clone's first start. (That step is from
-# reading fwprep, tools/fwprep/device_identity.go; the measured clone kept the source's.)
+# serial number, UUID, ECID and MAC addresses at the clone's first start (seen on an A1 with
+# two iPhones: the clone came up with a serial number of its own).
 # Pass IDROID_CLONE_KEEP_IDENTITY=1 to keep the source's identity.
 #
 # Needs Docker 26 or later (volume-subpath).

@@ -317,7 +317,10 @@ docker compose -f docker-compose.oci-a1.yml down -v           # remove both syst
 **在机器之间共享内存。** 另有三种办法让机器共享内存，而不只是把每一台缩小。其中两种属于主机
 内核，容器无法开关，所以是一个在虚拟机上运行的脚本（`sudo scripts/a1-host-memory.sh
 on|off|status`，用 `install` 让它每次开机自动开启）；容器本身无需任何改动。下面的数据是两台
-Mac 并行运行时测得的；iOS 尚未测量。详见
+Mac 并行运行时测得的；两台 iPhone 的结果：一台被收起的 iPhone 从占用 3.5 GB 内存降到 0.25 GB 加
+0.26 GB 压缩数据，KSM 把两台合计的匿名内存从 3.0 GB 降到 1.0 GB（大部分是在每台 iPhone 内部合并的，
+所以单独一台也受益），代价是一个核心的 9%，克隆只在第一台的 22 GB 之外多占 3.2 GB 磁盘并拥有自己的
+序列号。详见
 [docs/oci-a1.md](docs/oci-a1.md#several-machines-memory-that-is-shared-or-put-away)。
 
 | 办法 | 如何开启 | 默认 | 两台 Mac 的实测 |

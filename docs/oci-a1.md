@@ -54,7 +54,12 @@ Started again with five more labels left out (`com.apple.navd`, `com.apple.Maps.
 `com.apple.maps.destinationd`, `com.apple.Maps.geocorrectiond`, `com.apple.geoanalyticsd`) the
 same root took 13 ms a second two minutes after its Home Screen. The five are now part of
 `services` (26 labels). Which of the five would be enough alone has not been separated, and
-it was one root on one day (2027-01-01).
+it was one root on one day (2027-01-01). They are not the whole of it: a second iPhone
+started beside that one with the same five left out (a hard-link clone of it with a new
+identity, see "Several machines" below) kept about one core busy for the hour it ran,
+`launchd` 0.7 of it and a MapKit service (`com.apple.MapKi...`, an XPC service and not a
+launchd job, so no label leaves it out) most of the rest, while the first stayed at 10 ms a
+second. Whether the clone, its new identity or chance made the difference is not known.
 
 *iOS, drawing.* Scripted swipes between Home Screen pages, two pulls of Notification Centre
 and opening Settings (27 s), counted as the frames the panel link read (`--log frames`). In
@@ -288,21 +293,76 @@ The kernel keeps one copy of a file's pages however many containers read it thro
 links, which is where the second container's 1.5 GB went. Two separate installs side by side
 were not measured (the disk had no room for a second full copy), so "a second install would
 charge about what the first does" is an inference. The clone in this test kept the source's
-identity; the script removes the identity record so that `fwprep` draws a new one, and that
-step has not been run on the A1 yet. `fwprep` rewrites some system files in place at every
+identity; the script removes the identity record so that `fwprep` draws a new one (seen with
+the iPhones below: two serial numbers). `fwprep` rewrites some system files in place at every
 start (job lists, the shared cache's patches), so machines that share files must run one
 image and be stopped together to change it. That is why it is a script to run on purpose and
 not a default.
 
-*Not measured yet:* zram and KSM together (on macOS that step ran with zram not started; the
-script now waits for the new device), KSM with one container, the drag benchmark under KSM,
-and all of it for iOS.
+*iOS.* The same on 2027-01-01 with two iPhones (`-m 6g`, the image of that day with
+`IDROID_KSM` at its default, navd and Maps' daemons left out as described above): one
+installed afresh (14 minutes from `docker run` to SpringBoard), the second made from it by
+`scripts/a1-clone.sh ... ios`. The host was busier than for the Macs (four Windows containers
+of another test, load 2 to 10). The first iPhone was idle (10 to 13 ms of CPU a second);
+the clone never was (about one core, see "iOS, Maps' daemons"), so its CPU figures are left
+out and its memory figures are of a machine that is not at rest.
+
+| | first iPhone | the clone beside it |
+| --- | --- | --- |
+| disk | 22 GB | 3.2 GB more |
+| serial number | JFTRQH1QUELH | HGFJGU0TF3K4 (drawn by `fwprep` at the clone's first start) |
+| processes | 79 | 81 |
+| anonymous memory | 1.45 GB | 1.48 GB |
+| kernel memory | 0.23 GB | 0.25 GB |
+| file pages charged, of which mapped | 1.08 GB, 0.24 GB | 0.28 GB, 0.18 GB |
+
+(Alone and two minutes after its boot the first held 1.71 GB in 108 processes.) The file
+pages are not a steady figure here: six minutes later the clone was charged 1.76 GB and the
+first 0.42 GB, so for iOS the disk is what the clone is shown to save, not page cache.
+
+| iOS, the clone's memory | in memory | in swap | zram's own memory |
+| --- | --- | --- | --- |
+| zram on, before | 3.53 GB | 0 | |
+| `park` 1 GB (file pages went first: nothing swapped) | 2.53 GB | 0 | |
+| `park` all (25 s, and 13 s for a second pass) | 0.25 GB (kernel memory) | 1.65 GB | 0.26 GB |
+| 60 s later | 0.31 GB | 1.60 GB | 0.26 GB |
+| after three swipes | 0.55 GB | 1.47 GB | 0.24 GB |
+| `off zram` (4 s): all back | 2.02 GB | 0 | |
+
+An iPhone that is put away costs about 0.5 GB. The swipe back to the first Home Screen page
+took 1.5 to 1.6 s after `park` all and 1.5 to 2.7 s before it (32,478 major faults on the
+first); the first picture of a viewer came after 0.15 s in place of 0.03 to 0.10 s. (The
+swipe forward is not given: the page it lands on kept changing for the whole 90 s allowed.)
+
+| iOS, anonymous memory | first + clone | ksmd |
+| --- | --- | --- |
+| KSM off | 1.45 + 1.54 = 3.0 GB | 0 |
+| KSM on, after 4 minutes at 2000 pages every 20 ms | 0.47 + 0.56 = 1.0 GB | 426 ms of CPU a second while it scanned at that pace |
+| at the script's pace, 500 pages every 50 ms | 0.47 + 0.56 GB | 92 ms a second |
+| the first alone, the clone stopped 4 minutes before | 0.55 GB | 29 ms a second |
+
+Two thirds of an iPhone's anonymous memory merges, and nearly all of that inside the one
+container: alone with KSM on, the first held 0.55 GB where it held 1.45 GB. The containers'
+`memory.current` fell by as much (2.02 to 1.12 GB for the clone, 4.05 to 3.07 GB for the
+first), and the first iPhone's idle CPU stayed at 10 to 11 ms a second. The swipe back took
+1.7 to 1.9 s. KSM with one Mac was not measured.
+
+With both on, the clone parked from 1.17 GB to 0.25 GB in memory with 0.71 GB in swap (zram
+0.24 GB in all), so a parked iPhone costs the same 0.5 GB with KSM or without: KSM is what
+makes the machines in use smaller, zram the ones that are not. Taking merged pages back was
+slow: the first gigabyte went in 8 s, and `park` all then took 327 s for the last 0.3 GB, on
+a host at load 9. After it the swipe back took 1.6 s (27,432 major faults).
+
+*Not measured:* zram and KSM together on macOS (that step ran with zram not started; the
+script now waits for the new device), KSM with one Mac, the drag benchmark under KSM, two
+full installs side by side on either system, and an iPhone clone that is at rest.
 
 *What is on by default.* `IDROID_KSM=1` under the `a1` profile, because alone it changes
 nothing. The host's side is never switched from a container: zram and KSM are
 `scripts/a1-host-memory.sh on` (and `install` to have them at every boot), and the clone is
 `scripts/a1-clone.sh`. For several machines on one A1, zram is the one to turn on first: it
-costs nothing until memory is short, and an idle Mac then shrinks to about 1.2 GB.
+costs nothing until memory is short, and an idle Mac then shrinks to about 1.2 GB and an
+iPhone to about 0.5 GB.
 
 *macOS, what the `a1` profile leaves out.* One root on 2 CPUs (`--cpus 2 -m 9g`), signed in,
 left for three minutes and then watched for 60 seconds with no viewer. `gpu-host`'s memory
