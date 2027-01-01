@@ -11,8 +11,7 @@
 </p>
 
 <p align="center">
-  <img src="assets/oci-a1-macos.jpg" alt="Oracle Cloud A1 虚拟机上的 macOS 27.2.1，通过 Apache Guacamole 查看" height="400">
-  <img src="assets/oci-a1-ios.jpg" alt="Oracle Cloud A1 虚拟机上的 iOS 27.2.1，通过 Apache Guacamole 查看" height="400">
+  <img src="assets/oci-a1-macos.jpg" alt="Oracle Cloud A1 虚拟机上的 macOS 27.2.1，通过 Apache Guacamole 查看" width="77%">&nbsp;<img src="assets/oci-a1-ios.jpg" alt="Oracle Cloud A1 虚拟机上的 iOS 27.2.1，通过 Apache Guacamole 查看" width="20.7%">
 </p>
 
 ---

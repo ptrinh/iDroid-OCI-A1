@@ -11,8 +11,7 @@
 </p>
 
 <p align="center">
-  <img src="assets/oci-a1-macos.jpg" alt="macOS 27.2.1 trên VM Oracle Cloud A1, xem qua Apache Guacamole" height="400">
-  <img src="assets/oci-a1-ios.jpg" alt="iOS 27.2.1 trên VM Oracle Cloud A1, xem qua Apache Guacamole" height="400">
+  <img src="assets/oci-a1-macos.jpg" alt="macOS 27.2.1 trên VM Oracle Cloud A1, xem qua Apache Guacamole" width="77%">&nbsp;<img src="assets/oci-a1-ios.jpg" alt="iOS 27.2.1 trên VM Oracle Cloud A1, xem qua Apache Guacamole" width="20.7%">
 </p>
 
 ---
