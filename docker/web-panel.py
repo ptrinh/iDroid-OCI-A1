@@ -553,8 +553,9 @@ def make_handler(bridge: PanelBridge):
                 with bridge.cond:
                     while bridge.raw_seq == last_seq or bridge.raw is None:
                         # A still screen sends nothing, and so no write tells that the viewer
-                        # has gone: look for it.
-                        if not bridge.cond.wait(timeout=1.0) and peer_closed(self.connection):
+                        # has gone: look for it, also when another request woke this one.
+                        bridge.cond.wait(timeout=1.0)
+                        if peer_closed(self.connection):
                             return
                 began = time.monotonic()
                 jpg, last_seq = bridge.latest_jpeg()
