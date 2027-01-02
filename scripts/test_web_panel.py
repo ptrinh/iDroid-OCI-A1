@@ -266,6 +266,19 @@ class NoViewer(unittest.TestCase):
         self.until(lambda: bridge.streams == 0)
         self.until(lambda: not bridge.connected and panel.open == 0)
 
+    def test_a_gone_viewer_is_noticed_while_others_ask_for_the_status(self):
+        bridge = self.bridge(0, self.still_panel())
+        viewer, response = self.stream(bridge)
+        response.readline()
+        self.until(lambda: bridge.encoded == 1)
+        response.close()
+        viewer.close()
+        end = time.monotonic() + 5
+        while bridge.streams and time.monotonic() < end:
+            bridge.touch_use()  # wakes the stream before its wait times out
+            time.sleep(0.05)
+        self.assertEqual(bridge.streams, 0)
+
     def test_a_viewer_still_there_keeps_a_still_screen(self):
         bridge = self.bridge(1, self.still_panel())
         _, response = self.stream(bridge)
