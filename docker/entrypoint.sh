@@ -166,10 +166,12 @@ if [ "$DEVICE" = "$MAC_DEVICE" ]; then
 else
   # IDROID_IOS_TRIM: more to leave out of iOS, each off unless named (spaces or commas; "all"
   # for every one):
-  #   services  26 jobs behind things a test phone may do without: location and Maps lookups,
+  #   services  27 jobs behind things a test phone may do without: location and Maps lookups,
   #             Home, Wallet, iMessage and FaceTime, iCloud, Health, Spotlight search, push
   #             notifications, the App Store account, Apple ID sign-in, the camera,
   #             universal links, background activity scheduling and asset downloads.
+  #             duetexpertd (app and wallpaper suggestions) goes with mobileassetd, which
+  #             makes its data vault: alone it ends on a breakpoint at every start.
   #   motion    Reduce Motion and Reduce Transparency (Settings > Accessibility): no zoom and
   #             parallax animations, flat colour where iOS blurs what is behind.
   #             Maps' own daemons (navd and four more) go with locationd and geod: left in,
@@ -186,7 +188,7 @@ else
     esac
   done
   case "$IOS_TRIM" in *" services "*|*" all "*)
-    export IDROID_IOS_DISABLE_JOBS="${IDROID_IOS_DISABLE_JOBS:-} com.apple.locationd com.apple.geod com.apple.homed com.apple.passd com.apple.financed com.apple.imagent com.apple.imcore.imtransferagent com.apple.identityservicesd com.apple.cloudd com.apple.healthd com.apple.searchd com.apple.biomed com.apple.dasd com.apple.apsd com.apple.amsaccountsd com.apple.followupd com.apple.mobileassetd com.apple.cameracaptured com.apple.swcd com.apple.ctkd com.apple.akd com.apple.navd com.apple.Maps.mapssyncd com.apple.maps.destinationd com.apple.Maps.geocorrectiond com.apple.geoanalyticsd" ;;
+    export IDROID_IOS_DISABLE_JOBS="${IDROID_IOS_DISABLE_JOBS:-} com.apple.locationd com.apple.geod com.apple.homed com.apple.passd com.apple.financed com.apple.imagent com.apple.imcore.imtransferagent com.apple.identityservicesd com.apple.cloudd com.apple.healthd com.apple.searchd com.apple.biomed com.apple.dasd com.apple.apsd com.apple.amsaccountsd com.apple.followupd com.apple.mobileassetd com.apple.duetexpertd com.apple.cameracaptured com.apple.swcd com.apple.ctkd com.apple.akd com.apple.navd com.apple.Maps.mapssyncd com.apple.maps.destinationd com.apple.Maps.geocorrectiond com.apple.geoanalyticsd" ;;
   esac
 fi
 
