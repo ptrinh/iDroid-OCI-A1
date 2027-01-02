@@ -1,11 +1,16 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Tests of docker/web-panel.py's control request length parsing."""
+"""Tests of docker/web-panel.py: control requests, and what the viewer costs with no one looking."""
 
 import importlib.util
 from pathlib import Path
+import socket
+import struct
 import sys
+import threading
+import time
 import types
 import unittest
+from unittest import mock
 
 # The panel only uses Pillow when decoding frames; provide the module for the parse tests.
 if "PIL" not in sys.modules:
@@ -48,8 +53,13 @@ class ControlBody(unittest.TestCase):
     """A control request the panel cannot carry out is answered, with the reason."""
 
     class Bridge:
+        connected = True
+
         def __init__(self):
             self.calls = []
+
+        def touch_use(self):
+            pass
 
         def touch(self, phase, x, y, finger=1):
             self.calls.append(("touch", phase, x, y))
@@ -110,6 +120,113 @@ class ControlBody(unittest.TestCase):
         seen, calls = self.post("/api/key", b'{"name": "power"}')
         self.assertEqual(seen.get("response"), 204)
         self.assertEqual(calls, [("key", "power")])
+
+
+class FakePanel:
+    """The panel link's server: sends a 2x1 picture every 20 ms to whoever is connected."""
+
+    def __init__(self):
+        self.listener = socket.create_server(("127.0.0.1", 0))
+        self.port = self.listener.getsockname()[1]
+        self.clients = 0  # connections taken so far
+        self.open = 0
+        threading.Thread(target=self._serve, daemon=True).start()
+
+    def _serve(self):
+        while True:
+            try:
+                conn, _ = self.listener.accept()
+            except OSError:
+                return
+            self.clients += 1
+            self.open += 1
+            try:
+                while True:
+                    conn.sendall(struct.pack("<4I", web_panel.FRAME, 2, 1, 0) + bytes(8))
+                    time.sleep(0.02)
+            except OSError:
+                pass
+            finally:
+                conn.close()
+                self.open -= 1
+
+
+class FakeImage:
+    """Stands in for PIL.Image, which the test machine need not have."""
+
+    @staticmethod
+    def frombuffer(mode, size, data, *args):
+        return FakeImage()
+
+    def save(self, out, **kwargs):
+        out.write(b"jpeg")
+
+
+class NoViewer(unittest.TestCase):
+    def setUp(self):
+        self.panel = FakePanel()
+        self.addCleanup(self.panel.listener.close)
+        patcher = mock.patch.object(web_panel, "Image", FakeImage)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def bridge(self, idle):
+        with mock.patch.dict("os.environ", {"IDROID_WEB_IDLE": str(idle)}):
+            bridge = web_panel.PanelBridge("127.0.0.1", self.panel.port)
+        bridge.start()
+        return bridge
+
+    def until(self, what, timeout=10.0):
+        end = time.monotonic() + timeout
+        while not what():
+            self.assertLess(time.monotonic(), end, "timed out")
+            time.sleep(0.01)
+
+    def test_no_viewer_no_encoding(self):
+        bridge = self.bridge(0)
+        self.until(lambda: bridge.frames >= 5)
+        self.assertEqual(bridge.encoded, 0)
+        self.assertEqual(bridge.latest_jpeg()[0], b"jpeg")
+        self.assertEqual(bridge.encoded, 1)
+
+    def test_viewers_of_one_frame_share_its_jpeg(self):
+        bridge = web_panel.PanelBridge("127.0.0.1", self.panel.port)  # not started
+        bridge.raw, bridge.raw_seq, bridge.width, bridge.height = bytearray(8), 1, 2, 1
+        self.assertEqual(bridge.latest_jpeg(), (b"jpeg", 1))
+        self.assertEqual(bridge.latest_jpeg(), (b"jpeg", 1))
+        self.assertEqual(bridge.encoded, 1)
+        bridge.raw_seq = 2
+        self.assertEqual(bridge.latest_jpeg(), (b"jpeg", 2))
+        self.assertEqual(bridge.encoded, 2)
+
+    def test_the_link_closes_without_a_viewer_and_opens_for_the_next(self):
+        bridge = self.bridge(1)
+        self.until(lambda: bridge.frames > 0)
+        self.until(lambda: not bridge.connected and self.panel.open == 0)
+        frames = bridge.frames
+        time.sleep(0.3)
+        self.assertEqual(bridge.frames, frames)
+        self.assertEqual(bridge.latest_jpeg(), (None, 0))  # never an old picture
+        bridge.touch_use()
+        self.assertTrue(bridge.wait_connected(5.0))
+        self.until(lambda: bridge.frames > frames)
+        self.assertEqual(self.panel.clients, 2)
+
+    def test_a_stream_keeps_the_link_open(self):
+        bridge = self.bridge(1)
+        with bridge.cond:
+            bridge.streams = 1
+        self.until(lambda: bridge.frames > 0)
+        time.sleep(1.5)
+        self.assertTrue(bridge.connected)
+        self.assertEqual(self.panel.clients, 1)
+
+    def test_zero_never_closes_the_link(self):
+        bridge = self.bridge(0)
+        bridge.last_use -= 3600
+        self.until(lambda: bridge.frames >= 5)
+        self.assertTrue(bridge.connected)
+
 
 if __name__ == "__main__":
     unittest.main()
