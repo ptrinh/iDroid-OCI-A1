@@ -42,7 +42,15 @@ one was at two cores for some runs), so read small differences as noise.
 | idle CPU then | 25 ms a second | 16 ms a second | 12 ms a second |
 | 5 minutes after: processes, memory, idle CPU | 117, 2.6 GB (another boot) | 84 to 86, 1.8 GB, 15 to 24 ms a second | 96, 1.8 GB (idle CPU not measured cleanly) |
 
-Each of the eight default labels was also left out alone: none changed the idle CPU. The Face
+The default has been 6 labels since: `com.apple.sharingd` and `com.apple.nanoregistryd` are kept.
+Two copies of one root side by side (2027-01-02, `IDROID_IOS_TRIM=motion`): with the 8 labels
+Safari's share sheet came up empty, with the 6 it listed its apps and actions. The two cost about
+470 MB (3057 against 2590 MB of anonymous memory, 159 against 143 processes, one sample each).
+`fwprep`'s notes say a first boot without `nanoregistryd` can stop at the Apple logo; that was not
+tried here. With `deviceaccessd` and `intelligentroutingd` left out, Settings and Control Center
+open took 14 to 61 ms of CPU a second, so neither spun.
+
+Each of the eight labels was also left out alone: none changed the idle CPU. The Face
 ID daemon (`com.apple.biometrickitd.pearl`) must stay: without it launchd, SpringBoard and
 backboardd spin (1.7 cores with nobody touching the phone).
 

@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Tests of docker/vnc_server.py against a small RFB client (needs Pillow)."""
 
+import contextlib
 import io
 import socket
 import struct
@@ -34,6 +35,14 @@ class Bridge:
         self.streams = 0
         self.last_use = 0.0
         self.calls = []
+
+    @contextlib.contextmanager
+    def in_use(self, stream=False):
+        self.streams += stream
+        try:
+            yield
+        finally:
+            self.streams -= stream
 
     def touch_use(self):
         pass
