@@ -98,12 +98,12 @@ case "$PROFILE" in
     else
       # iOS jobs this host has no hardware or neighbour for (fwprep reads the list and prunes
       # again when it changes; set the variable, empty for none, to choose otherwise):
-      # AirDrop and nearby-device discovery (sharingd, rapportd), Find My, the Apple Watch
-      # registry, audio-route prediction, the advertising identifier and accessory setup.
-      # An online iPhone ran 164 processes in 3.2 GB of anonymous memory two minutes after
-      # its Home Screen with them, 130 in 2.3 GB without. (Not the Face ID daemon: without
+      # nearby-device discovery (rapportd), Find My, audio-route prediction, the advertising
+      # identifier and accessory setup. sharingd and nanoregistryd stay, at some 470 MB for
+      # the two: without sharingd every share sheet is empty, and fwprep's notes have a first
+      # boot that stops at the Apple logo without nanoregistryd (docs/oci-a1.md). (Not the Face ID daemon: without
       # it launchd, SpringBoard and backboardd spin at 1.7 cores.)
-      export IDROID_IOS_DISABLE_JOBS="${IDROID_IOS_DISABLE_JOBS-com.apple.sharingd com.apple.rapportd com.apple.icloud.searchpartyd com.apple.findmy.findmylocated com.apple.nanoregistryd com.apple.intelligentroutingd com.apple.adid com.apple.deviceaccessd}"
+      export IDROID_IOS_DISABLE_JOBS="${IDROID_IOS_DISABLE_JOBS-com.apple.rapportd com.apple.icloud.searchpartyd com.apple.findmy.findmylocated com.apple.intelligentroutingd com.apple.adid com.apple.deviceaccessd}"
     fi
     ;;
   "") ;;

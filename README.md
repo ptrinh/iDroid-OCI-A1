@@ -173,7 +173,7 @@ For iOS:
 | --- | --- | --- |
 | `IDROID_IOS_GUEST_EXTRAS` | `0` | `1` also installs upstream's extras for a phone, which a server has no use for: status-bar and sensor hooks, AirDrop, the speaker's driver |
 | `IDROID_IOS_DISPLAY` | empty: the phone's own | the screen iOS draws, `WxH@SCALE`. `780x1688@2` is the iPhone 14's layout at 2x: 2.25 times fewer pixels for the CPU to draw, and about twice the frames when swiping (4.8 to 10.9 a second). Not a default because the picture is less sharp, the status bar lost its clock and one Safari toolbar glyph came out garbled |
-| `IDROID_IOS_DISABLE_JOBS` | 8 launchd labels | services that never start: AirDrop and nearby devices, Find My, the Apple Watch registry, audio-route prediction, the advertising identifier, accessory setup. Set it to your own list, or empty for none. Never put `com.apple.biometrickitd.pearl` in it: the Home Screen then spins at 1.7 cores |
+| `IDROID_IOS_DISABLE_JOBS` | 6 launchd labels | services that never start: nearby-device discovery, Find My, audio-route prediction, the advertising identifier, accessory setup. Set it to your own list, or empty for none. Never put `com.apple.biometrickitd.pearl` in it: the Home Screen then spins at 1.7 cores |
 | `IDROID_IOS_TRIM` | `all` | what more is turned off, see below |
 
 `IDROID_IOS_TRIM` takes one or more of these words, separated by spaces or commas. This fork's
