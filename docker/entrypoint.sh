@@ -54,6 +54,12 @@ if [ -f /opt/idroid/guest/iDroidAudio.driver/iDroidAudio ] && [ -f /opt/idroid/g
   chmod 644 "$HAL_DIR/Info.plist"
 fi
 
+# iOS services to leave out (launchd labels, by spaces or commas). fwprep reads the variable and
+# makes the job cache again when the list has changed; set but empty brings them all back.
+if [ -n "${IDROID_IOS_DISABLE_JOBS+x}" ]; then
+  REFRESH_JOBS=1
+fi
+
 if [ "$REFRESH_JOBS" = "1" ]; then
   fwprep job -root "$ROOT_DIR" >/dev/null || true
 fi

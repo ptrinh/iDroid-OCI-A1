@@ -19,6 +19,8 @@ services:
       IDROID_WEB_PORT: "8080"
       IDROID_KEEP_FIRMWARE: "${IDROID_KEEP_FIRMWARE:-0}"
       IDROID_ARGS: "${IDROID_ARGS:-}"
+      # iOS services to leave out, e.g. "com.apple.sharingd com.apple.findmydeviced"; empty: none.
+      IDROID_IOS_DISABLE_JOBS: "${IDROID_IOS_DISABLE_JOBS:-}"
     volumes:
       - idroid-data:/data
       # Optional macOS/Xcode-built guest components (see Dockerfile for details):
