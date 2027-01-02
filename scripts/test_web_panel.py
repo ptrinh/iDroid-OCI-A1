@@ -1,6 +1,9 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Tests of docker/web-panel.py: control requests, and what the viewer costs with no one looking."""
 
+import contextlib
+import http.client
+from http.server import ThreadingHTTPServer
 import importlib.util
 from pathlib import Path
 import socket
@@ -58,8 +61,8 @@ class ControlBody(unittest.TestCase):
         def __init__(self):
             self.calls = []
 
-        def touch_use(self):
-            pass
+        def in_use(self):
+            return contextlib.nullcontext()
 
         def touch(self, phase, x, y, finger=1):
             self.calls.append(("touch", phase, x, y))
@@ -122,10 +125,15 @@ class ControlBody(unittest.TestCase):
         self.assertEqual(calls, [("key", "power")])
 
 
-class FakePanel:
-    """The panel link's server: sends a 2x1 picture every 20 ms to whoever is connected."""
+ONE_FRAME = struct.pack("<4I", web_panel.FRAME, 2, 1, 0) + bytes(8)
 
-    def __init__(self):
+
+class FakePanel:
+    """The panel link's server: sends a 2x1 picture every 20 ms to whoever is connected, or
+    `first` and then nothing (a still screen)."""
+
+    def __init__(self, first=None):
+        self.first = first
         self.listener = socket.create_server(("127.0.0.1", 0))
         self.port = self.listener.getsockname()[1]
         self.clients = 0  # connections taken so far
@@ -141,8 +149,13 @@ class FakePanel:
             self.clients += 1
             self.open += 1
             try:
+                if self.first is not None:
+                    conn.sendall(self.first)
+                    while conn.recv(4096):
+                        pass
+                    continue
                 while True:
-                    conn.sendall(struct.pack("<4I", web_panel.FRAME, 2, 1, 0) + bytes(8))
+                    conn.sendall(ONE_FRAME)
                     time.sleep(0.02)
             except OSError:
                 pass
@@ -158,6 +171,9 @@ class FakeImage:
     def frombuffer(mode, size, data, *args):
         return FakeImage()
 
+    def copy(self):
+        return self
+
     def save(self, out, **kwargs):
         out.write(b"jpeg")
 
@@ -170,11 +186,30 @@ class NoViewer(unittest.TestCase):
         patcher.start()
         self.addCleanup(patcher.stop)
 
-    def bridge(self, idle):
-        with mock.patch.dict("os.environ", {"IDROID_WEB_IDLE": str(idle)}):
-            bridge = web_panel.PanelBridge("127.0.0.1", self.panel.port)
+    def bridge(self, idle, panel=None, fps=30):
+        env = {"IDROID_WEB_IDLE": str(idle), "IDROID_WEB_FPS": str(fps)}
+        with mock.patch.dict("os.environ", env):
+            bridge = web_panel.PanelBridge("127.0.0.1", (panel or self.panel).port)
         bridge.start()
         return bridge
+
+    def still_panel(self, first=ONE_FRAME):
+        panel = FakePanel(first)
+        self.addCleanup(panel.listener.close)
+        return panel
+
+    def stream(self, bridge):
+        """A viewer's connection with its stream begun."""
+        server = ThreadingHTTPServer(("127.0.0.1", 0), web_panel.make_handler(bridge))
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        viewer = http.client.HTTPConnection("127.0.0.1", server.server_port, timeout=10)
+        self.addCleanup(viewer.close)
+        viewer.request("GET", "/stream.mjpg?1")
+        response = viewer.getresponse()
+        self.assertEqual(response.status, 200)
+        return viewer, response
 
     def until(self, what, timeout=10.0):
         end = time.monotonic() + timeout
@@ -214,12 +249,80 @@ class NoViewer(unittest.TestCase):
 
     def test_a_stream_keeps_the_link_open(self):
         bridge = self.bridge(1)
-        with bridge.cond:
-            bridge.streams = 1
-        self.until(lambda: bridge.frames > 0)
-        time.sleep(1.5)
+        with bridge.in_use(stream=True):
+            self.until(lambda: bridge.frames > 0)
+            time.sleep(1.5)
+            self.assertTrue(bridge.connected)
+            self.assertEqual(self.panel.clients, 1)
+
+    def test_a_viewer_gone_from_a_still_screen_is_noticed(self):
+        panel = self.still_panel()
+        bridge = self.bridge(1, panel)
+        viewer, response = self.stream(bridge)
+        response.readline()
+        self.assertEqual(bridge.streams, 1)
+        response.close()
+        viewer.close()
+        self.until(lambda: bridge.streams == 0)
+        self.until(lambda: not bridge.connected and panel.open == 0)
+
+    def test_a_viewer_still_there_keeps_a_still_screen(self):
+        bridge = self.bridge(1, self.still_panel())
+        _, response = self.stream(bridge)
+        response.readline()
+        time.sleep(2.5)
+        self.assertEqual(bridge.streams, 1)
         self.assertTrue(bridge.connected)
+
+    def test_a_gesture_longer_than_the_idle_time_keeps_the_link(self):
+        bridge = self.bridge(1)
+        self.until(lambda: bridge.connected)
+        with bridge.in_use():
+            bridge.swipe(0.5, 0.9, 0.5, 0.1, duration=2.5)
+            self.assertTrue(bridge.connected)
         self.assertEqual(self.panel.clients, 1)
+        self.until(lambda: not bridge.connected)
+
+    def test_the_rate_holds_after_a_still_time(self):
+        bridge = self.bridge(0, self.still_panel(), fps=2)
+        _, response = self.stream(bridge)
+        response.readline()
+        self.until(lambda: bridge.encoded == 1)
+        time.sleep(0.7)  # longer than one frame's time
+        with bridge.cond:
+            bridge.raw_seq += 1
+            bridge.cond.notify_all()
+        self.until(lambda: bridge.encoded == 2)
+        with bridge.cond:
+            bridge.raw_seq += 1
+            bridge.cond.notify_all()
+        time.sleep(0.25)
+        self.assertEqual(bridge.encoded, 2)
+        self.until(lambda: bridge.encoded == 3)
+
+    def test_the_encoder_takes_a_copy_under_the_lock(self):
+        bridge = web_panel.PanelBridge("127.0.0.1", self.panel.port)  # not started
+        bridge.raw, bridge.raw_seq, bridge.width, bridge.height = bytearray(8), 1, 2, 1
+        copied = []
+
+        def copy(image):
+            copied.append(bridge.lock.locked())
+            return image
+
+        with mock.patch.object(FakeImage, "copy", copy):
+            bridge.latest_jpeg()
+        self.assertEqual(copied, [True])
+
+    def test_a_stall_within_a_header_ends_the_link(self):
+        ours, theirs = socket.socketpair()
+        self.addCleanup(ours.close)
+        self.addCleanup(theirs.close)
+        ours.settimeout(0.05)
+        with self.assertRaises(socket.timeout):  # nothing yet: look at the clock, ask again
+            web_panel.recv_into_first(ours, bytearray(16))
+        theirs.sendall(b"IDFB")
+        with mock.patch.object(web_panel, "STALL", 0.05), self.assertRaises(EOFError):
+            web_panel.recv_into_first(ours, bytearray(16))
 
     def test_zero_never_closes_the_link(self):
         bridge = self.bridge(0)
