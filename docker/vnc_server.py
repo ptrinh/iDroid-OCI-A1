@@ -412,6 +412,7 @@ class VncClient:
 
     def run(self) -> None:
         b = self.bridge
+        link = b.in_use(stream=True)  # the panel link stays open while the client is here
         counted = False
         try:
             self.sock.settimeout(30.0)
@@ -419,9 +420,7 @@ class VncClient:
             if not self.handshake():
                 return
             self.sock.settimeout(None)
-            with b.cond:
-                b.streams += 1
-                b.cond.notify_all()
+            link.__enter__()
             counted = True
             writer = threading.Thread(target=self._writer, daemon=True)
             writer.start()
@@ -433,9 +432,7 @@ class VncClient:
             with self.cond:
                 self.cond.notify_all()
             if counted:
-                with b.cond:
-                    b.streams -= 1
-                b.touch_use()
+                link.__exit__(None, None, None)
             try:
                 self.sock.close()
             except Exception:
