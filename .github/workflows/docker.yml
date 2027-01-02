@@ -162,8 +162,8 @@ jobs:
         env:
           GUEST_APK: ${{ inputs.guest_apk }}
         run: |
-          pinned=https://github.com/tiann/iDroid/releases/download/v0.15.1/iDroid-v0.15.1.apk
-          sha256=70450952af10d33b318b9e22bfb71b3aa67a6378235a6089bab0df44dbc9384d
+          pinned=https://github.com/tiann/iDroid/releases/download/v0.15.2/iDroid-v0.15.2.apk
+          sha256=3d123f3dabefcaa2dd514305bf894dc46200836b91f527258bb9d42c387570ff
           url="${GUEST_APK:-$pinned}"
           curl -fsSL "$url" -o "$RUNNER_TEMP/idroid.apk"
           if [ "$url" = "$pinned" ]; then
